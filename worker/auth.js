@@ -25,7 +25,7 @@ export async function sendMagicLink(env, email, link) {
 
 export async function handleAuth(request, env, url) {
   const path = url.pathname;
-  const origin = url.origin;
+  const origin = (env.APP_ORIGIN || request.headers.get('origin') || url.origin).trim().replace(/\/+$/, '');
 
   if (path === '/api/auth/request-link' && request.method === 'POST') {
     const { email } = await request.json();
