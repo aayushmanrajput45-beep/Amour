@@ -13,7 +13,9 @@ We just build each one efficiently. **Performance never costs a feature.**
 3. **Images:** WebP/AVIF only, thumbnails for grids, `loading="lazy"`, fixed aspect ratios. **Never load all 100+ poses at once** — paginate / virtualize the pose gallery.
 4. **Chat list:** virtualized rendering (only visible rows in DOM), minimal re-renders, light CSS animations only. No heavy animation libraries.
 5. **Heavy work stays server-side:** AI calls, memory search, persona packs, scheduling all run on Cloudflare Workers. The app only displays results.
-6. **Test:** Chrome DevTools "Low-end mobile" CPU/network throttling **and** a real 4GB RAM device before each release.
+6. **Test:** Chrome DevTools "Low-end mobile" CPU/network throttling **and** a real 4GB RAM device before each release. See [docs/TESTING-4GB.md](docs/TESTING-4GB.md) and run `npm run perf`.
+
+Persona pack processing also runs at **build time** (`npm run packs`), never on the device.
 
 ## Budget targets
 
