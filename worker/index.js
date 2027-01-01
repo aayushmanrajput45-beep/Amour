@@ -97,7 +97,7 @@ export default {
         const companion = await env.DB.prepare('SELECT * FROM companions WHERE id = ? AND user_id = ?').bind(b.companionId, user.id).first();
         if (!companion) return err('Companion not found', 404);
         const settings = await env.DB.prepare('SELECT * FROM settings WHERE user_id = ?').bind(user.id).first();
-        const keys = decrypt(settings.encrypted_keys, env.APP_SECRET);
+        const keys = await decrypt(settings.encrypted_keys, env.APP_SECRET);
         const text = String(b.text || '').slice(0, 2000);
         const kind = ['text', 'image', 'sticker', 'voice'].includes(b.kind) ? b.kind : 'text';
         const mediaKey = String(b.mediaKey || '').slice(0, 200);
@@ -160,8 +160,8 @@ export default {
       // Settings + BYOK keys
       if (path === '/api/settings' && method === 'GET') {
         const s = await env.DB.prepare('SELECT * FROM settings WHERE user_id = ?').bind(user.id).first();
-        const keys = decrypt(s.encrypted_keys, env.APP_SECRET);
-        const safeKeys = Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, { ...v, apiKey: v.apiKey ? '••••' + v.apiKey.slice(-4) : '' }]));
+        const keys = await decrypt(s.encrypted_keys, env.APP_SECRET);
+        const safeKeys = Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, typeof v === 'string' ? v : { ...v, apiKey: v.apiKey ? '••••' + v.apiKey.slice(-4) : '' }]));
         return json({ settings: { ...s, push_subscription: undefined, encrypted_keys: undefined }, keys: safeKeys, vapidPublicKey: env.VAPID_PUBLIC_KEY || '' });
       }
       if (path === '/api/settings' && method === 'PATCH') {
@@ -175,7 +175,7 @@ export default {
       if (path === '/api/settings/keys' && method === 'POST') {
         const b = await request.json();
         const s = await env.DB.prepare('SELECT encrypted_keys FROM settings WHERE user_id = ?').bind(user.id).first();
-        const keys = decrypt(s?.encrypted_keys, env.APP_SECRET);
+        const keys = await decrypt(s?.encrypted_keys, env.APP_SECRET);
         if (b.delete) { delete keys[b.delete]; if (keys.active === b.delete) keys.active = ''; }
         else {
           const provider = String(b.provider || '').toLowerCase();
