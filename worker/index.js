@@ -19,7 +19,7 @@ const ALLOWED_ORIGINS = new Set([
 
 function cors(request, env) {
   const origin = request.headers.get('origin') || '';
-  const ok = origin && (ALLOWED_ORIGINS.has(origin) || origin === env.APP_ORIGIN);
+  const ok = origin && (ALLOWED_ORIGINS.has(origin) || origin === env.APP_ORIGIN || /^https:\/\/[^/]+\.pages\.dev$/.test(origin));
   return ok ? {
     'access-control-allow-origin': origin,
     'access-control-allow-credentials': 'true',
