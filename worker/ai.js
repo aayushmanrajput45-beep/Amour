@@ -1,5 +1,5 @@
 // BYOK only: no built-in paid model. Supports Gemini, Groq, OpenAI, and ANY OpenAI-compatible endpoint.
-const TIMEOUT_MS = 25_000;
+const TIMEOUT_MS = 55_000;
 const MAX_OUTPUT = 1000;
 
 async function fetchWithTimeout(url, options) {
@@ -8,7 +8,7 @@ async function fetchWithTimeout(url, options) {
   try {
     return await fetch(url, { ...options, signal: ctrl.signal });
   } catch (e) {
-    if (e.name === 'AbortError') throw new Error('Request timed out after 25s');
+    if (e.name === 'AbortError') throw new Error('Request timed out after 55s');
     throw new Error('Network error: ' + (e.message || 'could not reach provider'));
   } finally {
     clearTimeout(timer);
