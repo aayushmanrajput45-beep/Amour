@@ -220,8 +220,8 @@ export default {
       if (path === '/api/proactive/test' && method === 'POST' && env.ALLOW_TEST_PROACTIVE === '1') {
         const b = await request.json().catch(() => ({}));
         const c = await env.DB.prepare('SELECT * FROM companions WHERE user_id = ?').bind(user.id).first();
-        const ok = await sendProactive(env, user.id, b.kind || 'morning', c);
-        return json({ ok });
+        const r = await sendProactive(env, user.id, b.kind || 'morning', c);
+        return json({ ok: r?.ok ?? false, push: r?.push ?? null });
       }
 
       // Notifications + push subscribe
