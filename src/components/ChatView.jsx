@@ -41,6 +41,11 @@ export default function ChatView({ companion, onState, notify }) {
       ]);
       setSig((s) => s + 1);
     } catch (e) {
+      setMessages((m) => [...m, {
+        id: 'err-' + Date.now(), role: 'assistant', text: '⚠️ ' + e.message,
+        kind: 'error', reactions: '{}', created_at: new Date().toISOString(),
+      }]);
+      setSig((s) => s + 1);
       notify(e.message);
     } finally { setBusy(false); }
   }
@@ -76,14 +81,14 @@ export default function ChatView({ companion, onState, notify }) {
     const pose = m.pose || (m.media_key?.startsWith('avatars/') ? { url: mediaUrl(m.media_key), thumb: mediaUrl(m.media_key) } : null);
     return (
       <div className={'msg ' + (m.role === 'user' ? 'me' : 'them')}>
-        <div className="bubble">
+        <div className={'bubble' + (m.kind === 'error' ? ' err' : '')}>
           {m.kind === 'sticker' && !m.text ? <span style={{ fontSize: 34 }}>{m.media_key}</span> : null}
           {m.kind !== 'sticker' && m.text ? <span>{m.text}</span> : null}
           {m.kind === 'image' && m.media_key && !m.media_key.startsWith('avatars/') ? <img loading="lazy" src={mediaUrl(m.media_key)} alt="photo" /> : null}
           {pose ? <img loading="lazy" src={pose.thumb || pose.url} alt="avatar pose" /> : null}
           <div className="row wrap">
             {Object.entries(reactions).map(([e, c]) => <span key={e} className="badge">{e} {c}</span>)}
-            {m.role === 'assistant' && (
+            {m.role === 'assistant' && m.kind !== 'error' && (
               <div className="row" style={{ gap: 2 }}>
                 {REACTS.map((e) => <button key={e} className="btn sm sec" onClick={() => react(m.id, e)} title="React">{e}</button>)}
                 {speechSupported.tts && <button className="btn sm sec" onClick={() => speak(m.text)}>🔊</button>}

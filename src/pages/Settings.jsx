@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { LANGUAGES } from '../../data/personas.js';
 
 const PROVIDERS = {
-  gemini: { label: 'Gemini (free tier)', model: 'gemini-2.0-flash', baseUrl: '' },
+  gemini: { label: 'Gemini (free tier)', model: 'gemini-3.8-flash', baseUrl: '' },
   groq: { label: 'Groq (free tier)', model: 'llama-3.3-70b-versatile', baseUrl: '' },
   openai: { label: 'OpenAI (paid, your key)', model: 'gpt-4o-mini', baseUrl: '' },
   custom: { label: 'Custom OpenAI-compatible endpoint', model: '', baseUrl: '' },
