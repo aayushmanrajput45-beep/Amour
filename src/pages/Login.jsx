@@ -25,6 +25,16 @@ export default function Login({ onLogin, notify }) {
     } catch (err) { notify(err.message); }
   }
 
+  async function verifyDevLink(e) {
+    e.preventDefault();
+    const linkToken = new URL(devLink, location.origin).searchParams.get('link');
+    if (!linkToken) return notify('Magic link has no token');
+    try {
+      const d = await api('/api/auth/verify', { method: 'POST', body: { token: linkToken } });
+      onLogin(d.user, d.demo);
+    } catch (err) { notify(err.message); }
+  }
+
   if (new URLSearchParams(location.search).get('link')) {
     return <div className="card"><h1>Signing you in…</h1><button className="btn" onClick={verifyLink}>Continue</button></div>;
   }
@@ -42,7 +52,7 @@ export default function Login({ onLogin, notify }) {
         </form>
         {sent && (
           <div className="banner warn" style={{ marginTop: 12 }}>
-            {devLink ? <>Preview mode: <a href={devLink} onClick={(e) => { e.preventDefault(); api('/api/auth/verify', { method: 'POST', body: { token: 'preview' } }).then((d) => onLogin(d.user, d.demo)); }}>Tap to continue →</a></> : 'Check your inbox for the sign-in link.'}
+            {devLink ? <>Preview mode: <a href={devLink} onClick={verifyDevLink}>Tap to continue →</a></> : 'Check your inbox for the sign-in link.'}
           </div>
         )}
       </div>
