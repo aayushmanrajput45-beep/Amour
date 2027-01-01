@@ -1,0 +1,217 @@
+import { handleAuth, getUser } from './auth.js';
+import { uid } from './crypto.js';
+import { callAI } from './ai.js';
+import { buildSystemPrompt } from '../data/personas.js';
+import { randomPose } from '../data/poses.js';
+import { addMemory, extractMemories, searchMemory } from './memory.js';
+import { decrypt, encrypt } from './crypto.js';
+import { runProactive } from './proactive.js';
+import { handleMedia, handleUpload } from './uploads.js';
+
+const json = (o, status = 200, headers = {}) => Response.json(o, { status, headers });
+const err = (msg, status = 400) => json({ error: msg }, status);
+
+export default {
+  async fetch(request, env) {
+    try {
+      const url = new URL(request.url);
+      const auth = await handleAuth(request, env, url);
+      if (auth) return auth;
+
+      if (url.pathname === '/api/health') return json({ ok: true, app: 'amour', free: true });
+      const user = await getUser(request, env);
+      if (!user) return err('Please sign in', 401);
+
+      await env.DB.prepare('INSERT OR IGNORE INTO settings (user_id) VALUES (?)').bind(user.id).run();
+      const path = url.pathname;
+      const method = request.method;
+      const parts = path.split('/').filter(Boolean); // api, ...
+
+      // Companions
+      if (path === '/api/companions' && method === 'GET') {
+        let list = await env.DB.prepare('SELECT * FROM companions WHERE user_id = ?').bind(user.id).all();
+        if (!list.results?.length) return json({ companions: [] });
+        return json({ companions: list.results });
+      }
+      if (path === '/api/companions' && method === 'POST') {
+        const b = await request.json();
+        const persona = ['girlfriend', 'boyfriend', 'bestfriend', 'custom'].includes(b.persona) ? b.persona : 'custom';
+        const companion = { id: uid(), user_id: user.id, persona, name: String(b.name || 'New Companion').slice(0, 40), language: b.language || 'hinglish', custom_prompt: String(b.customPrompt || '').slice(0, 600), photo_key: '', created_at: new Date().toISOString() };
+        await env.DB.prepare('INSERT INTO companions (id, user_id, persona, name, language, custom_prompt, photo_key, created_at) VALUES (?,?,?,?,?,?,?,?)')
+          .bind(companion.id, companion.user_id, companion.persona, companion.name, companion.language, companion.custom_prompt, '', companion.created_at).run();
+        return json({ companion }, 201);
+      }
+      if (parts[1] === 'companions' && parts[2] && parts[3] === 'photo' && method === 'POST') {
+        const b = await request.json();
+        await env.DB.prepare('UPDATE companions SET photo_key = ? WHERE id = ? AND user_id = ?').bind(String(b.key || ''), parts[2], user.id).run();
+        return json({ ok: true });
+      }
+      if (parts[1] === 'companions' && parts[2] && method === 'PATCH') {
+        const b = await request.json();
+        await env.DB.prepare('UPDATE companions SET name = ?, language = ?, custom_prompt = ? WHERE id = ? AND user_id = ?')
+          .bind(String(b.name || '').slice(0, 40), b.language || 'hinglish', String(b.customPrompt || '').slice(0, 600), parts[2], user.id).run();
+        return json({ ok: true });
+      }
+      if (parts[1] === 'companions' && parts[2] && method === 'DELETE') {
+        await env.DB.prepare('DELETE FROM companions WHERE id = ? AND user_id = ?').bind(parts[2], user.id).run();
+        return json({ ok: true });
+      }
+
+      // Paginated messages
+      if (parts[1] === 'companions' && parts[2] && parts[3] === 'messages' && method === 'GET') {
+        const limit = Math.min(Number(url.searchParams.get('limit')) || 40, 80);
+        const rows = await env.DB.prepare('SELECT * FROM messages WHERE companion_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT ?')
+          .bind(parts[2], user.id, limit).all();
+        return json({ messages: (rows.results || []).reverse() });
+      }
+
+      // Chat
+      if (path === '/api/chat' && method === 'POST') {
+        const b = await request.json();
+        const companion = await env.DB.prepare('SELECT * FROM companions WHERE id = ? AND user_id = ?').bind(b.companionId, user.id).first();
+        if (!companion) return err('Companion not found', 404);
+        const settings = await env.DB.prepare('SELECT * FROM settings WHERE user_id = ?').bind(user.id).first();
+        const keys = decrypt(settings.encrypted_keys, env.APP_SECRET);
+        const text = String(b.text || '').slice(0, 2000);
+        const kind = ['text', 'image', 'sticker', 'voice'].includes(b.kind) ? b.kind : 'text';
+        const mediaKey = String(b.mediaKey || '').slice(0, 200);
+        const now = new Date().toISOString();
+        await env.DB.prepare('INSERT INTO messages (id, user_id, companion_id, role, text, kind, media_key, created_at) VALUES (?,?,?,?,?,?,?,?)')
+          .bind(uid(), user.id, companion.id, 'user', text, kind, mediaKey, now).run();
+
+        for (const m of extractMemories(text)) await addMemory(env, user.id, m.content, m.category);
+        const memory = await searchMemory(env, user.id, text || 'remember me');
+        const history = await env.DB.prepare('SELECT role, text FROM messages WHERE companion_id = ? ORDER BY created_at DESC LIMIT 20')
+          .bind(companion.id).all();
+        const messages = (history.results || []).reverse().map((r) => ({ role: r.role, text: r.text }));
+        const system = buildSystemPrompt({
+          persona: companion.persona === 'custom' ? 'girlfriend' : companion.persona,
+          language: companion.language || settings.language,
+          memory, mood: settings.mood, level: settings.relationship_level, cuteness: settings.cuteness,
+        }) + (companion.custom_prompt ? `\nCustom companion traits: ${companion.custom_prompt}` : '');
+
+        const active = keys.active || 'gemini';
+        const cfg = keys[active] || {};
+        let replyText;
+        try {
+          replyText = await callAI({ provider: active, apiKey: cfg.apiKey, model: cfg.model, baseUrl: cfg.baseUrl, system, messages });
+        } catch (e) {
+          return json({ error: `AI: ${e.message}`, userStored: true }, 502);
+        }
+        let pose = null;
+        if (replyText.includes('[SEND_POSE]')) {
+          pose = randomPose(companion.persona === 'custom' ? 'girlfriend' : companion.persona);
+          replyText = replyText.replace('[SEND_POSE]', '').trim();
+        }
+        const reply = replyText || 'Haan main yahin hoon 💗';
+        await env.DB.prepare('INSERT INTO messages (id, user_id, companion_id, role, text, kind, media_key, created_at) VALUES (?,?,?,?,?,?,?,?)')
+          .bind(uid(), user.id, companion.id, 'assistant', reply, pose ? 'image' : 'text', pose ? pose.key : '', new Date().toISOString()).run();
+
+        const count = await env.DB.prepare('SELECT COUNT(*) AS c FROM messages WHERE user_id = ?').bind(user.id).first();
+        const n = count?.c || 0;
+        const mood = /sad|tired|bad|stress|anxious|bura|thak|tension/i.test(text) ? 'bad' : /happy|great|good|wonderful|mast|khush/i.test(text) ? 'good' : settings.mood;
+        const cuteness = companion.persona === 'bestfriend' ? settings.cuteness : Math.min(100, settings.cuteness + 1);
+        await env.DB.prepare('UPDATE settings SET relationship_level = ?, cuteness = ?, mood = ?, last_message_at = ? WHERE user_id = ?')
+          .bind(Math.min(50, 1 + Math.floor(n / 20)), cuteness, mood, now, user.id).run();
+
+        return json({ reply, pose, state: { level: Math.min(50, 1 + Math.floor(n / 20)), cuteness, mood } });
+      }
+
+      // Reactions
+      if (parts[1] === 'messages' && parts[2] === 'react' && method === 'POST') {
+        const { id, emoji } = await request.json();
+        const row = await env.DB.prepare('SELECT reactions FROM messages WHERE id = ? AND user_id = ?').bind(id, user.id).first();
+        if (!row) return err('Not found', 404);
+        const map = JSON.parse(row.reactions || '{}');
+        map[emoji] = (map[emoji] || 0) + 1;
+        await env.DB.prepare('UPDATE messages SET reactions = ? WHERE id = ?').bind(JSON.stringify(map), id).run();
+        return json({ reactions: map });
+      }
+
+      // Settings + BYOK keys
+      if (path === '/api/settings' && method === 'GET') {
+        const s = await env.DB.prepare('SELECT * FROM settings WHERE user_id = ?').bind(user.id).first();
+        const keys = decrypt(s.encrypted_keys, env.APP_SECRET);
+        const safeKeys = Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, { ...v, apiKey: v.apiKey ? '••••' + v.apiKey.slice(-4) : '' }]));
+        return json({ settings: { ...s, push_subscription: undefined, encrypted_keys: undefined }, keys: safeKeys, vapidPublicKey: env.VAPID_PUBLIC_KEY || '' });
+      }
+      if (path === '/api/settings' && method === 'PATCH') {
+        const b = await request.json();
+        const allowed = ['language', 'theme', 'notifications', 'birthdate', 'anniversary', 'timezone', 'mood'];
+        const sets = [], vals = [];
+        for (const k of allowed) if (b[k] !== undefined) { sets.push(`${k} = ?`); vals.push(b[k]); }
+        if (sets.length) await env.DB.prepare(`UPDATE settings SET ${sets.join(', ')} WHERE user_id = ?`).bind(...vals, user.id).run();
+        return json({ ok: true });
+      }
+      if (path === '/api/settings/keys' && method === 'POST') {
+        const b = await request.json();
+        const s = await env.DB.prepare('SELECT encrypted_keys FROM settings WHERE user_id = ?').bind(user.id).first();
+        const keys = decrypt(s?.encrypted_keys, env.APP_SECRET);
+        if (b.delete) { delete keys[b.delete]; if (keys.active === b.delete) keys.active = ''; }
+        else {
+          const provider = String(b.provider || '').toLowerCase();
+          if (!['gemini', 'groq', 'openai', 'custom'].includes(provider)) return err('Unknown provider');
+          keys[provider] = { apiKey: String(b.apiKey || '').slice(0, 300), model: String(b.model || '').slice(0, 100), baseUrl: String(b.baseUrl || '').slice(0, 300) };
+          keys.active = provider;
+        }
+        await env.DB.prepare('UPDATE settings SET encrypted_keys = ? WHERE user_id = ?').bind(await encrypt(keys, env.APP_SECRET), user.id).run();
+        return json({ ok: true });
+      }
+
+      // Memory
+      if (path === '/api/memories' && method === 'GET') {
+        const rows = await env.DB.prepare('SELECT * FROM memories WHERE user_id = ? ORDER BY created_at DESC LIMIT 100').bind(user.id).all();
+        return json({ memories: rows.results || [] });
+      }
+      if (path === '/api/memories' && method === 'POST') {
+        const b = await request.json();
+        await addMemory(env, user.id, String(b.content || ''), b.category || 'fact');
+        return json({ ok: true }, 201);
+      }
+      if (parts[1] === 'memories' && parts[2] && method === 'DELETE') {
+        await env.DB.prepare('DELETE FROM memories WHERE id = ? AND user_id = ?').bind(parts[2], user.id).run();
+        return json({ ok: true });
+      }
+
+      // Stories
+      if (path === '/api/stories' && method === 'GET') {
+        const rows = await env.DB.prepare('SELECT * FROM stories WHERE user_id = ? ORDER BY created_at DESC LIMIT 30').bind(user.id).all();
+        return json({ stories: rows.results || [] });
+      }
+      if (path === '/api/stories' && method === 'POST') {
+        const b = await request.json();
+        const s = { id: uid(), user_id: user.id, companion_id: b.companionId || '', media_key: String(b.mediaKey || ''), caption: String(b.caption || '').slice(0, 200), created_at: new Date().toISOString() };
+        await env.DB.prepare('INSERT INTO stories (id, user_id, companion_id, media_key, caption, created_at) VALUES (?,?,?,?,?,?)')
+          .bind(s.id, s.user_id, s.companion_id, s.media_key, s.caption, s.created_at).run();
+        return json({ story: s }, 201);
+      }
+
+      // Notifications + push subscribe
+      if (path === '/api/notifications' && method === 'GET') {
+        const rows = await env.DB.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 20').bind(user.id).all();
+        return json({ notifications: rows.results || [] });
+      }
+      if (path === '/api/notifications/clear' && method === 'POST') {
+        await env.DB.prepare('DELETE FROM notifications WHERE user_id = ?').bind(user.id).run();
+        return json({ ok: true });
+      }
+      if (path === '/api/push/subscribe' && method === 'POST') {
+        const b = await request.json();
+        await env.DB.prepare('UPDATE settings SET push_subscription = ? WHERE user_id = ?').bind(JSON.stringify(b.subscription || {}), user.id).run();
+        return json({ ok: true });
+      }
+
+      // R2 media
+      if (path === '/api/media/upload') return handleUpload(request, env, user.id);
+      if (parts[1] === 'media' && parts[2]) return handleMedia(request, env, parts.slice(2).join('/'));
+
+      return err('Not found', 404);
+    } catch (e) {
+      return err(e.message || 'Server error', 500);
+    }
+  },
+
+  async scheduled(_event, env) {
+    await runProactive(env);
+  },
+};
