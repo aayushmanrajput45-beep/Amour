@@ -109,6 +109,9 @@ See [docs/TESTING-4GB.md](docs/TESTING-4GB.md) for low-end mobile testing steps.
 - [docs/DATASETS.md](docs/DATASETS.md) — corrected license audit of the 8 datasets
 - [docs/PERSONA_PACKS.md](docs/PERSONA_PACKS.md) — 4 licensed datasets → persona packs
 - [docs/TESTING-4GB.md](docs/TESTING-4GB.md) — 4GB RAM test plan
+- [docs/DEPLOY.md](docs/DEPLOY.md) — free Cloudflare deploy steps
+- [docs/DEVICE-TEST.md](docs/DEVICE-TEST.md) — real 4GB phone checklist
+- [docs/DATASET-STEPS.md](docs/DATASET-STEPS.md) — how to download the 4 datasets
 - [docs/IMAGE_PROMPTS.md](docs/IMAGE_PROMPTS.md) — avatar prompts & R2 hooks
 - [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md)
 
