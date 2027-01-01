@@ -1,5 +1,6 @@
 // BYOK only: no built-in paid model. Supports Gemini, Groq, OpenAI, and ANY OpenAI-compatible endpoint.
 const TIMEOUT_MS = 25_000;
+const MAX_OUTPUT = 1000;
 
 async function fetchWithTimeout(url, options) {
   const ctrl = new AbortController();
@@ -20,6 +21,17 @@ function safeError(msg, apiKey) {
   return apiKey ? s.replaceAll(apiKey, '[hidden]') : s;
 }
 
+async function geminiCall(url, apiKey, body) {
+  const res = await fetchWithTimeout(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(safeError(data.error?.message || `HTTP ${res.status}`, apiKey));
+  return data.candidates?.[0] || {};
+}
+
 export async function callAI({ provider, apiKey, model, baseUrl, system, messages }) {
   if (!apiKey) throw new Error(`Add your own API key for ${provider} in Settings first (free tier).`);
 
@@ -28,21 +40,31 @@ export async function callAI({ provider, apiKey, model, baseUrl, system, message
     const tag = `Gemini (${m})`;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
     try {
-      const res = await fetchWithTimeout(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: messages.map((x) => ({
-            role: x.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: x.text }],
-          })),
-          generationConfig: { maxOutputTokens: 350, temperature: 0.85 },
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(safeError(data.error?.message || `HTTP ${res.status}`, apiKey));
-      return data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+      const body = {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map((x) => ({
+          role: x.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: x.text }],
+        })),
+        generationConfig: { maxOutputTokens: MAX_OUTPUT, temperature: 0.85 },
+      };
+      const cand = await geminiCall(url, apiKey, body);
+      let reply = cand.content?.parts?.map((p) => p.text).join('') || '';
+
+      // If Gemini hit the token limit, make one continuation call and append
+      // so the message never ends abruptly in the middle of a word.
+      if (cand.finishReason === 'MAX_TOKENS' && reply) {
+        const next = await geminiCall(url, apiKey, {
+          ...body,
+          contents: [
+            ...body.contents,
+            { role: 'model', parts: [{ text: reply }] },
+            { role: 'user', parts: [{ text: 'Continue your previous message exactly from where you stopped. Do not repeat, apologize, or add a new greeting.' }] },
+          ],
+        });
+        reply += next.content?.parts?.map((p) => p.text).join('') || '';
+      }
+      return reply;
     } catch (e) {
       throw new Error(`${tag}: ${safeError(e.message, apiKey)}`);
     }
@@ -64,7 +86,7 @@ export async function callAI({ provider, apiKey, model, baseUrl, system, message
       body: JSON.stringify({
         model: m,
         temperature: 0.85,
-        max_tokens: 350,
+        max_tokens: MAX_OUTPUT,
         messages: [{ role: 'system', content: system }, ...messages],
       }),
     });
