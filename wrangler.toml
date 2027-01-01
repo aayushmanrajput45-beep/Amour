@@ -11,10 +11,6 @@ database_id = "REPLACE_WITH_D1_ID"
 binding = "KV"
 id = "REPLACE_WITH_KV_ID"
 
-[[r2_buckets]]
-binding = "BUCKET"
-bucket_name = "amour-media"
-
 [[vectorize]]
 binding = "VECTORIZE"
 index_name = "amour-memory"

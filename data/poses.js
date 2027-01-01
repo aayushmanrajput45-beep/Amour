@@ -1,5 +1,5 @@
 // 100+ ready-to-use image-generation prompts per companion. No images generated in v1.
-// Storage hook: Cloudflare R2 (`BUCKET`), served via /api/media/:key as WebP/AVIF.
+// Storage hook: Cloudflare KV, served via /api/media/:key as WebP/AVIF.
 
 export const OUTFITS = {
   girlfriend: ['pastel kurti', 'oversized hoodie', 'summer dress', 'denim jacket and jeans', 'cozy sweater', 'ethnic lehenga', 'casual tee and skirt', 'rainy-day trench', 'saree', 'evening gown'],
@@ -39,7 +39,7 @@ export function poseManifest(persona) {
         outfit: outfits[o],
         pose: POSES[p],
         style: STYLES[(o + p) % STYLES.length],
-        // Recommended R2 key once you generate the image and convert to WebP/AVIF.
+        // Recommended KV key once you generate the image and convert to WebP/AVIF.
         key: `avatars/${persona}/${String(n).padStart(3, '0')}.webp`,
         thumbKey: `avatars/${persona}/thumbs/${String(n).padStart(3, '0')}.webp`,
       });
@@ -57,7 +57,7 @@ export function imagePrompt(entry, { age = 24 } = {}) {
   return `Photorealistic portrait of ${subject}, age ${age}, wearing ${entry.outfit}, ${entry.pose}. ${entry.style}. Natural expression, modest and 13+ SFW, no text, no watermark, vertical 3:4.`;
 }
 
-// Hook: pick a random pose for "[SEND_POSE]" and return its R2 URLs.
+// Hook: pick a random pose for "[SEND_POSE]" and return its KV URLs.
 export function randomPose(persona, rand = Math.random) {
   const list = poseManifest(persona);
   const entry = list[Math.floor(rand() * list.length)];

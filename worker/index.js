@@ -238,7 +238,7 @@ export default {
         return json({ ok: true });
       }
 
-      // R2 media
+      // Media (KV)
       if (path === '/api/media/upload') return handleUpload(request, env, user.id);
       if (parts[1] === 'media' && parts[2]) return handleMedia(request, env, parts.slice(2).join('/'));
 

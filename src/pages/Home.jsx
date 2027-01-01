@@ -10,7 +10,7 @@ export default function Home({ user, demo, companions, active, settings, onGo, o
 
   return (
     <div>
-      {demo && <div className="banner warn"><b>Preview mode</b> — click around freely. For real AI, memory, R2 images and push, connect the free Cloudflare Worker (see README).</div>}
+      {demo && <div className="banner warn"><b>Preview mode</b> — click around freely. For real AI, memory, KV images and push, connect the free Cloudflare Worker (see README).</div>}
       <div className="card">
         <h1>{hi}, {user.email.split('@')[0]} 💗</h1>
         <p className="muted">Your companions are ready. Pick someone to talk to — Hinglish, English, or any language.</p>
