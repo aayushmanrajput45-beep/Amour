@@ -10,7 +10,7 @@ prompts per persona (girlfriend / boyfriend / bestfriend) to create later.
 3. Generate images with any tool you like (free or your own), resize to WebP/AVIF:
    - full image: `avatars/<persona>/001.webp`
    - thumbnail:  `avatars/<persona>/thumbs/001.webp`
-4. Upload to **Cloudflare R2** bucket `amour-media` (free tier).
+4. Upload to **Cloudflare KV** (free tier, no card) via `POST /api/media/upload`.
 5. The app serves them via `GET /api/media/:key` and the gallery loads **12 at a time**,
    thumbnails only, with `loading="lazy"` — never all 100+ at once.
 
@@ -22,6 +22,6 @@ prompts per persona (girlfriend / boyfriend / bestfriend) to create later.
 
 - `randomPose(persona)` — used when the user asks "how are you looking?";
   the companion replies with `[SEND_POSE]` and the app attaches a random photo.
-- `POST /api/media/upload` — browser compresses to WebP, Worker saves to R2.
+- `POST /api/media/upload` — browser compresses to WebP, Worker saves to KV.
 - `GET /api/media/:key` — serves images with long cache headers.
 - `POST /api/companions/:id/photo` — sets user's chosen profile photo key.

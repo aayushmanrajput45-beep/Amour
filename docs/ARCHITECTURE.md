@@ -17,8 +17,7 @@ Web PWA / Android / iOS / Windows (Tauri)
 Cloudflare Workers (free)  ← API + AI calls + memory logic
    ├── D1 (free SQL DB)    ← users, chats, memory text, schedules, relationship state
    ├── Vectorize (free)    ← vector search over long-term memories (64-dim)
-   ├── R2 (free)           ← avatars, pose images, chat photos, stories (WebP/AVIF)
-   ├── KV (free)           ← sessions, small fast cache
+   ├── KV (free, no card)  ← sessions, cache, avatars, chat photos, stories (WebP/AVIF)
    └── Cron Trigger (free) ← wakes hourly, sends proactive messages + push
         │
         ▼
@@ -28,7 +27,7 @@ User's own AI key (Gemini / Groq / OpenAI / custom OpenAI-compatible)
 - **Cron checks schedules every hour** and sends due messages via Web Push / mobile push.
 - **BYOK keys are encrypted** in D1. Proactive messages use original free Hinglish
   templates, so they still work even if a user hasn't added a key — zero cost.
-- **R2, not Supabase**, stores all avatar/chat/story images.
+- **KV, not Supabase**, stores all avatar/chat/story images (no credit card needed).
 - **Supabase is not used at all** — never on the critical path, nothing to pause.
 
 ## Performance by design

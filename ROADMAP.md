@@ -12,7 +12,7 @@ Big steps first, approved before building. Every step is 100% free and SFW (13+)
 - Free email magic-link login
 - 3 personas + custom companions + 7 languages
 - BYOK settings: Gemini, Groq, OpenAI, custom OpenAI-compatible (encrypted in D1)
-- Cloudflare Worker + D1 + KV + R2 + Vectorize + Cron + Web Push
+- Cloudflare Worker + D1 + KV (media) + Vectorize + Cron + Web Push — no card
 - All feature screens present (voice, 300 pose prompts, stories, stickers,
   reactions, memory, relationship simulation) — optimized, nothing cut
 - Followed [PERFORMANCE.md](PERFORMANCE.md) from line one

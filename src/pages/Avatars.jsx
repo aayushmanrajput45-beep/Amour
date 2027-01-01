@@ -20,7 +20,7 @@ export default function Avatars({ companion, onChange, notify }) {
       await api('/api/companions/' + companion.id + '/photo', { method: 'POST', body: { key: up.key } });
       const c = { ...companion, photo_key: up.key };
       onChange(c);
-      notify('Photo saved to R2 ✓');
+      notify('Photo saved to KV ✓');
     } catch (err) { notify(err.message); }
     e.target.value = '';
   }
@@ -29,7 +29,7 @@ export default function Avatars({ companion, onChange, notify }) {
     <div>
       <h1>{companion.name}'s poses</h1>
       <div className="banner">
-        {all.length} ready-to-use image prompts (WebP/AVIF slots on Cloudflare R2). No images generated in v1 —
+        {all.length} ready-to-use image prompts (WebP/AVIF slots on Cloudflare KV). No images generated in v1 —
         see <b>docs/IMAGE_PROMPTS.md</b>. Gallery shows {PAGE} at a time; thumbnails lazy-load.
       </div>
       <div className="card row wrap">
