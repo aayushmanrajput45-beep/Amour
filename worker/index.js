@@ -180,7 +180,8 @@ export default {
         else {
           const provider = String(b.provider || '').toLowerCase();
           if (!['gemini', 'groq', 'openai', 'custom'].includes(provider)) return err('Unknown provider');
-          keys[provider] = { apiKey: String(b.apiKey || '').slice(0, 300), model: String(b.model || '').slice(0, 100), baseUrl: String(b.baseUrl || '').slice(0, 300) };
+          const defaultModels = { gemini: 'gemini-3.8-flash', groq: 'llama-3.3-70b-versatile', openai: 'gpt-4o-mini', custom: '' };
+          keys[provider] = { apiKey: String(b.apiKey || '').slice(0, 300), model: String(b.model || defaultModels[provider]).slice(0, 100), baseUrl: String(b.baseUrl || '').slice(0, 300) };
           keys.active = provider;
         }
         await env.DB.prepare('UPDATE settings SET encrypted_keys = ? WHERE user_id = ?').bind(await encrypt(keys, env.APP_SECRET), user.id).run();

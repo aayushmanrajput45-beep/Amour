@@ -1,25 +1,51 @@
 // BYOK only: no built-in paid model. Supports Gemini, Groq, OpenAI, and ANY OpenAI-compatible endpoint.
+const TIMEOUT_MS = 25_000;
+
+async function fetchWithTimeout(url, options) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('Request timed out after 25s');
+    throw new Error('Network error: ' + (e.message || 'could not reach provider'));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Never expose the API key, even if a provider echoes it back.
+function safeError(msg, apiKey) {
+  const s = String(msg || 'Request failed');
+  return apiKey ? s.replaceAll(apiKey, '[hidden]') : s;
+}
+
 export async function callAI({ provider, apiKey, model, baseUrl, system, messages }) {
-  if (!apiKey) throw new Error('Add your own API key in Settings first (free tier).');
+  if (!apiKey) throw new Error(`Add your own API key for ${provider} in Settings first (free tier).`);
 
   if (provider === 'gemini') {
-    const m = model || 'gemini-2.0-flash';
+    const m = model || 'gemini-3.8-flash';
+    const tag = `Gemini (${m})`;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: messages.map((x) => ({
-          role: x.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: x.text }],
-        })),
-        generationConfig: { maxOutputTokens: 350, temperature: 0.85 },
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error?.message || 'Gemini request failed');
-    return data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+    try {
+      const res = await fetchWithTimeout(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: messages.map((x) => ({
+            role: x.role === 'assistant' ? 'model' : 'user',
+            parts: [{ text: x.text }],
+          })),
+          generationConfig: { maxOutputTokens: 350, temperature: 0.85 },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(safeError(data.error?.message || `HTTP ${res.status}`, apiKey));
+      return data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+    } catch (e) {
+      throw new Error(`${tag}: ${safeError(e.message, apiKey)}`);
+    }
   }
 
   const endpoints = {
@@ -28,19 +54,24 @@ export async function callAI({ provider, apiKey, model, baseUrl, system, message
     custom: baseUrl,
   };
   const base = endpoints[provider];
-  if (!base) throw new Error('Unknown provider');
+  if (!base) throw new Error(`Unknown provider: ${provider}`);
   const m = model || (provider === 'groq' ? 'llama-3.3-70b-versatile' : 'gpt-4o-mini');
-  const res = await fetch(`${base.replace(/\/$/, '')}/chat/completions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      model: m,
-      temperature: 0.85,
-      max_tokens: 350,
-      messages: [{ role: 'system', content: system }, ...messages],
-    }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || 'AI request failed');
-  return data.choices?.[0]?.message?.content || '';
+  const tag = `${provider} (${m})`;
+  try {
+    const res = await fetchWithTimeout(`${base.replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: m,
+        temperature: 0.85,
+        max_tokens: 350,
+        messages: [{ role: 'system', content: system }, ...messages],
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(safeError(data.error?.message || `HTTP ${res.status}`, apiKey));
+    return data.choices?.[0]?.message?.content || '';
+  } catch (e) {
+    throw new Error(`${tag}: ${safeError(e.message, apiKey)}`);
+  }
 }
