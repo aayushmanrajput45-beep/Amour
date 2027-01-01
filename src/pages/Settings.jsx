@@ -52,13 +52,34 @@ export default function Settings({ settings, onChange, notify }) {
   }
 
   async function enablePush() {
-    if (!('serviceWorker' in navigator) || !vapidKey) return notify('Push needs VAPID keys on the server (free)');
+    if (!('serviceWorker' in navigator)) return notify('Push not supported in this browser (serviceWorker missing)');
+    const cleanKey = String(vapidKey || '').trim();
+    if (!cleanKey) return notify('Push needs VAPID keys on the server (free) — server VAPID_PUBLIC_KEY is empty');
+    let appKey;
+    try {
+      appKey = urlB64ToUint8Array(cleanKey);
+    } catch (e) {
+      return notify(`Invalid VAPID public key on server (cannot decode): ${e.name}: ${e.message}`);
+    }
+    if (appKey.length !== 65) {
+      return notify(`Invalid VAPID public key on server: decoded length ${appKey.length} bytes, expected 65. Please set a fresh free VAPID_PUBLIC_KEY and redeploy.`);
+    }
     try {
       const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(vapidKey) });
+      let sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        const oldRaw = sub.options?.applicationServerKey;
+        const oldBytes = oldRaw ? (oldRaw instanceof Uint8Array ? oldRaw : new Uint8Array(oldRaw)) : null;
+        const matches = !!oldBytes && oldBytes.length === appKey.length && oldBytes.every((v, i) => v === appKey[i]);
+        if (!matches) {
+          await sub.unsubscribe();
+          sub = null;
+        }
+      }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
       await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub } });
       notify('Push notifications on 🔔');
-    } catch (err) { notify(err.message); }
+    } catch (err) { notify(`${err.name || 'Error'}: ${err.message || String(err)}`); }
   }
 
   return (
