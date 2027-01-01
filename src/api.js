@@ -1,17 +1,26 @@
 // Single small fetch wrapper. All heavy work stays on the Cloudflare Worker.
+// VITE_API_BASE points native (Capacitor/Tauri) builds at the deployed Worker/Pages URL.
+const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
+const TOKEN = 'amour_session_token';
+const urlFor = (p) => (p.startsWith('/api') ? BASE + p : p);
+const authHeaders = () => {
+  const t = localStorage.getItem(TOKEN);
+  return t ? { authorization: 'Bearer ' + t } : {};
+};
 let demoMode = null;
 
 export function mediaUrl(key) {
   if (!key) return '';
-  return key.startsWith('blob:') || key.startsWith('data:') || key.startsWith('http') ? key : '/api/media/' + key;
+  return key.startsWith('blob:') || key.startsWith('data:') || key.startsWith('http') ? key : urlFor('/api/media/' + key);
 }
 
 export async function isDemoMode() { return isDemo(); }
 
 async function isDemo() {
+  if (BASE) return (demoMode = false); // native builds always use the real backend
   if (demoMode !== null) return demoMode;
   try {
-    const r = await fetch('/api/health', { cache: 'no-store' });
+    const r = await fetch(urlFor('/api/health'), { cache: 'no-store' });
     demoMode = !(r.ok && (await r.json()).app === 'amour');
   } catch { demoMode = true; }
   return demoMode;
@@ -20,13 +29,15 @@ async function isDemo() {
 export async function api(path, options = {}) {
   const demo = await isDemo();
   if (demo) return demoApi(path, options);
-  const res = await fetch(path, {
+  const res = await fetch(urlFor(path), {
     credentials: 'same-origin',
-    headers: { 'content-type': 'application/json', ...(options.headers || {}) },
     ...options,
+    headers: { 'content-type': 'application/json', ...authHeaders(), ...(options.headers || {}) },
     body: options.body && typeof options.body !== 'string' ? JSON.stringify(options.body) : options.body,
   });
   const data = await res.json().catch(() => ({}));
+  if (data.session) localStorage.setItem(TOKEN, data.session);
+  if (path === '/api/auth/logout') localStorage.removeItem(TOKEN);
   if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
   return data;
 }
@@ -38,7 +49,7 @@ export async function uploadMedia(file) {
   }
   const form = new FormData();
   form.append('file', file);
-  const res = await fetch('/api/media/upload', { method: 'POST', credentials: 'same-origin', body: form });
+  const res = await fetch(urlFor('/api/media/upload'), { method: 'POST', credentials: 'same-origin', headers: authHeaders(), body: form });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Upload failed');
   return data;

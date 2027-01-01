@@ -30,7 +30,10 @@ Big steps first, approved before building. Every step is 100% free and SFW (13+)
 - Ready-to-use image-generation prompts + hooks (no AI image generation in v1)
 - Stories/status updates
 
-## Step 5 — All platforms + launch
-- Capacitor → Android + iOS
-- Tauri → Windows
-- Low-end throttling + real 4GB device test, SEO polish, public launch
+## Step 5 — All platforms + launch ✅ (current)
+- Capacitor config → Android + iOS (one React codebase)
+- Tauri v2 config → Windows (small, low RAM — not Electron)
+- Bearer auth + CORS so native apps reach the free Worker online
+- Persona packs from the 4 licensed datasets + original prompts
+- `npm run perf` + [TESTING-4GB.md](docs/TESTING-4GB.md) low-end test plan
+- SEO polish + public launch

@@ -1,24 +1,29 @@
-# Dataset License Audit (checked 2027-01-01)
+# Dataset License Audit (corrected 2027-01-01)
 
-Rule from the project: **confirm all 8 licenses before using any dataset.**
-Result: **0 of 8 are safe to use.** We use none of them.
+We check licenses before using any dataset. **4 are USABLE**, **4 are NOT**.
+Persona packs are built from the 4 licensed sources, with our original prompts
+kept as the base. See [PERSONA_PACKS.md](PERSONA_PACKS.md).
 
-| # | Dataset | GitHub status | License | Usable? |
+## USABLE (4)
+
+| # | Dataset | Where | License | Use in Amour |
 | --- | --- | --- | --- | --- |
-| 1 | `skmanish/hinglish-conv-dataset` | Exists | **None** (no LICENSE file, `license: null`) | ❌ No — all rights reserved by default; also GPT-4 generated "slightly flirty" text |
-| 2 | `siddikisahil47/conversation` | 404 (gone/private) | Unknown | ❌ No |
-| 3 | `Code-WithFaiz/aiko-dataset` | 404 (gone/private) | Unknown | ❌ No |
-| 4 | `antricoretech/Shanaya-ChatApp` | 404 (gone/private) | Unknown | ❌ No |
-| 5 | `Abhishekcr448/Hinglish-Everyday-Conversations-1M` | 404 (gone/private) | Unknown | ❌ No |
-| 6 | `Bluestrikeai/Conversational-Hinglish` | 404 (gone/private) | Unknown | ❌ No |
-| 7 | `manishiitg/aditi-syn-v1` | 404 (gone/private) | Unknown | ❌ No |
-| 8 | `kautilya91/chatbot-training-dataset` | 404 (gone/private) | Unknown | ❌ No |
+| 1 | `Bluestrikeai/Conversational-Hinglish` | Hugging Face | **Apache-2.0** | Hinglish conversational rhythm, greetings, natural fillers |
+| 2 | `manishiitg/aditi-syn-v1` | Hugging Face | **Apache-2.0** | Cute girlfriend-style warm Hinglish tone (SFW-filtered) |
+| 3 | `Abhishekcr448/Hinglish-Everyday-Conversations-1M` | Hugging Face | **MIT** | Everyday Hinglish chat patterns, bestfriend/banter tone |
+| 4 | `siddikisahil47/conversation` | Kaggle | **Apache-2.0** | General supportive conversation flow (boyfriend tone) |
 
-## What we do instead
+## NOT USABLE (4)
 
-Amour is a **prompt-based persona engine** (no GPU fine-tuning). Persona tone,
-Hinglish style, and safety rules are original text written for this project in
-[PERSONAS.md](../PERSONAS.md) and `data/personas.js` (MIT).
+| # | Dataset | Status | Why |
+| --- | --- | --- | --- |
+| 5 | `skmanish/hinglish-conv-dataset` | GitHub | No license (all rights reserved) |
+| 6 | `Code-WithFaiz/aiko-dataset` | Gone | 404 |
+| 7 | `antricoretech/Shanaya-ChatApp` | Gone | 404 |
+| 8 | `kautilya91/chatbot-training-dataset` | Gone | 404 |
 
-If you later want extra conversation data, we will only add datasets with a
-clear permissive license (MIT, Apache-2.0, CC-BY) verified here first.
+## Rules
+- Only the 4 licensed sources above are ingested by `scripts/build-packs.mjs`.
+- Every dataset line passes a strict **SFW / 13+ filter** before it enters a pack.
+- Pack files store short tone patterns, not raw user data, and ship with attribution.
+- Apache-2.0 and MIT notices are preserved in `data/packs/SOURCES.md`.

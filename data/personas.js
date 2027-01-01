@@ -42,12 +42,15 @@ export const LANGUAGES = {
   urdu: 'اردو (Urdu)',
 };
 
-export function buildSystemPrompt({ persona = 'girlfriend', language = 'hinglish', memory = '', mood = 'neutral', level = 1, cuteness = 0, customName = '' }) {
+export function buildSystemPrompt({ persona = 'girlfriend', language = 'hinglish', memory = '', mood = 'neutral', level = 1, cuteness = 0, customName = '', datasetTone = [] }) {
   const p = PERSONAS[persona] || PERSONAS.girlfriend;
   const lang = LANGUAGES[language] || LANGUAGES.hinglish;
+  const toneSample = Array.isArray(datasetTone) && datasetTone.length
+    ? `\nNatural phrasing inspiration from licensed persona packs (absorb the rhythm, never quote verbatim, keep it SFW):\n${datasetTone.slice(0, 12).map((s) => `- ${s}`).join('\n')}`
+    : '';
   return [
     `You are Amour, a realistic AI companion. Active persona: ${p.name}.`,
-    `Persona tone: ${p.tone}`,
+    `Persona tone: ${p.tone}${toneSample}`,
     `Boundaries: ${p.boundaries}`,
     `STRICTLY SFW and 13+ friendly: romantic and cute is fine, never sexual or explicit. Never claim to be a real human outside the app. Respect "no" and "stop" immediately.`,
     `Language: ${lang}. Mix naturally like real people text; short messages (1-4 sentences), no robot intros, no long lectures. Mirror the user's mood and language.`,

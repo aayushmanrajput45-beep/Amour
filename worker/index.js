@@ -2,6 +2,7 @@ import { handleAuth, getUser } from './auth.js';
 import { uid } from './crypto.js';
 import { callAI } from './ai.js';
 import { buildSystemPrompt } from '../data/personas.js';
+import { girlfriendPack, boyfriendPack, bestfriendPack } from '../data/packs/index.js';
 import { randomPose } from '../data/poses.js';
 import { addMemory, extractMemories, searchMemory } from './memory.js';
 import { decrypt, encrypt } from './crypto.js';
@@ -11,8 +12,33 @@ import { handleMedia, handleUpload } from './uploads.js';
 const json = (o, status = 200, headers = {}) => Response.json(o, { status, headers });
 const err = (msg, status = 400) => json({ error: msg }, status);
 
+const ALLOWED_ORIGINS = new Set([
+  'capacitor://localhost', 'http://localhost', 'http://localhost:5173',
+  'tauri://localhost', 'https://tauri.localhost', 'http://tauri.localhost',
+]);
+
+function cors(request, env) {
+  const origin = request.headers.get('origin') || '';
+  const ok = origin && (ALLOWED_ORIGINS.has(origin) || origin === env.APP_ORIGIN);
+  return ok ? {
+    'access-control-allow-origin': origin,
+    'access-control-allow-credentials': 'true',
+    'access-control-allow-headers': 'content-type, authorization',
+    'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    vary: 'Origin',
+  } : {};
+}
+
+function withCors(res, request, env) {
+  const h = cors(request, env);
+  if (!Object.keys(h).length) return res;
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(h)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 export default {
-  async fetch(request, env) {
+  async route(request, env) {
     try {
       const url = new URL(request.url);
       const auth = await handleAuth(request, env, url);
@@ -84,10 +110,13 @@ export default {
         const history = await env.DB.prepare('SELECT role, text FROM messages WHERE companion_id = ? ORDER BY created_at DESC LIMIT 20')
           .bind(companion.id).all();
         const messages = (history.results || []).reverse().map((r) => ({ role: r.role, text: r.text }));
+        const packPersona = companion.persona === 'custom' ? 'girlfriend' : companion.persona;
+        const pack = { girlfriend: girlfriendPack, boyfriend: boyfriendPack, bestfriend: bestfriendPack }[packPersona];
         const system = buildSystemPrompt({
-          persona: companion.persona === 'custom' ? 'girlfriend' : companion.persona,
+          persona: packPersona,
           language: companion.language || settings.language,
           memory, mood: settings.mood, level: settings.relationship_level, cuteness: settings.cuteness,
+          datasetTone: pack?.datasetTone || [],
         }) + (companion.custom_prompt ? `\nCustom companion traits: ${companion.custom_prompt}` : '');
 
         const active = keys.active || 'gemini';
@@ -209,6 +238,11 @@ export default {
     } catch (e) {
       return err(e.message || 'Server error', 500);
     }
+  },
+
+  async fetch(request, env) {
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(request, env) });
+    return withCors(await this.route(request, env), request, env);
   },
 
   async scheduled(_event, env) {

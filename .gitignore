@@ -18,7 +18,8 @@ target/
 *.pem
 *.key
 
-# Local data & generated media
+# Local data & raw downloaded datasets (never commit large dataset dumps)
+data/raw/
 *.local
 *.log
 npm-debug.log*

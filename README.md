@@ -45,9 +45,9 @@ No credit card required anywhere. If anything ever needs payment, we don't use i
 
 ## Project status
 
-**Step 2 done:** Web PWA, magic-link login, BYOK chat, all feature screens
-(avatars, stories, memory, bond, voice, reactions, stickers, proactive hooks),
-plus the free Cloudflare Worker backend. See [ROADMAP.md](ROADMAP.md).
+**Steps 1–5 done:** Web PWA, magic-link login, BYOK chat, all feature screens,
+free Cloudflare Worker backend, licensed persona packs, Capacitor (Android/iOS)
+and Tauri (Windows) configs, and 4GB test tooling. See [ROADMAP.md](ROADMAP.md).
 
 ## Quick start (100% free)
 
@@ -74,6 +74,28 @@ Magic-link email needs free `RESEND_API_KEY` (100 emails/day free); without it,
 dev mode shows the sign-in link on screen. Push needs free VAPID keys in `.env`/secrets.
 All secrets come from `.env.example`. Never commit `.env`.
 
+### Persona packs (optional, free)
+```bash
+# Drop the 4 licensed datasets into data/raw/ (see docs/PERSONA_PACKS.md), then:
+npm run packs
+```
+Original prompts are the base; 4 Apache-2.0 / MIT datasets tune the tone.
+
+### Native apps (online)
+Build with `VITE_API_BASE=https://your-worker.example.com` so Android/iOS/Windows
+reach the free Worker online. Then:
+```bash
+npm run android   # Capacitor (requires Android Studio)
+npm run ios       # Capacitor (requires Xcode, macOS)
+npm run tauri:build  # Tauri v2 Windows (requires Rust + WebView2)
+```
+
+### 4GB performance check
+```bash
+npm run perf      # enforces < 150 KB gzip initial bundle
+```
+See [docs/TESTING-4GB.md](docs/TESTING-4GB.md) for low-end mobile testing steps.
+
 ## Topics / keywords
 
 `ai-girlfriend` `ai-boyfriend` `ai-companion` `ai-bestfriend` `hinglish-ai-chat` `open-source-ai-companion` `virtual-girlfriend-app` `ai-chatbot` `pwa` `tauri` `capacitor` `cloudflare-workers` `byok`
@@ -84,7 +106,9 @@ All secrets come from `.env.example`. Never commit `.env`.
 - [PERFORMANCE.md](PERFORMANCE.md) — 4GB RAM performance rules (optimization only, zero feature cuts)
 - [ROADMAP.md](ROADMAP.md) — 5-step plan
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — why the backend never pauses
-- [docs/DATASETS.md](docs/DATASETS.md) — license audit of the 8 datasets
+- [docs/DATASETS.md](docs/DATASETS.md) — corrected license audit of the 8 datasets
+- [docs/PERSONA_PACKS.md](docs/PERSONA_PACKS.md) — 4 licensed datasets → persona packs
+- [docs/TESTING-4GB.md](docs/TESTING-4GB.md) — 4GB RAM test plan
 - [docs/IMAGE_PROMPTS.md](docs/IMAGE_PROMPTS.md) — avatar prompts & R2 hooks
 - [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md)
 

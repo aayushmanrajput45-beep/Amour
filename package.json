@@ -1,7 +1,7 @@
 {
   "name": "amour-ai-companion",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Amour — your AI companion that feels real. 100% free & open-source.",
   "license": "MIT",
@@ -10,13 +10,25 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "worker": "wrangler dev --local --port 8787 --ip 0.0.0.0",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "packs": "node scripts/build-packs.mjs",
+    "perf": "node scripts/perf-check.mjs",
+    "cap:sync": "npm run build && npx cap sync",
+    "android": "npm run cap:sync && npx cap open android",
+    "ios": "npm run cap:sync && npx cap open ios",
+    "tauri": "tauri dev",
+    "tauri:build": "npm run build && tauri build"
   },
   "dependencies": {
+    "@capacitor/core": "^7.6.11",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/ios": "^7.6.11",
+    "@tauri-apps/cli": "^2.13.1",
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^6.0.5",
     "wrangler": "^3.99.0"

@@ -58,7 +58,7 @@ export async function handleAuth(request, env, url) {
     await env.DB.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)')
       .bind(session, user.id, Date.now() + TTL * 1000).run();
     await env.KV.put(`session:${session}`, user.id, { expirationTtl: TTL });
-    return Response.json({ user }, { headers: { 'set-cookie': cookieHeader(session) } });
+    return Response.json({ user, session }, { headers: { 'set-cookie': cookieHeader(session) } });
   }
 
   if (path === '/api/auth/logout' && request.method === 'POST') {
@@ -83,7 +83,8 @@ export function getCookie(request, name) {
 }
 
 export async function getUser(request, env) {
-  const t = getCookie(request, COOKIE);
+  const bearer = (request.headers.get('authorization') || '').match(/^Bearer\s+(.+)$/i)?.[1] || '';
+  const t = bearer || getCookie(request, COOKIE);
   if (!t) return null;
   let userId = await env.KV.get(`session:${t}`);
   if (!userId) {
