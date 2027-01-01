@@ -1,0 +1,10 @@
+{
+  "name": "Amour — AI Companion",
+  "short_name": "Amour",
+  "description": "Your AI companion that feels real. 100% free & open-source, SFW 13+.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#14101c",
+  "theme_color": "#ff6b9d",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
