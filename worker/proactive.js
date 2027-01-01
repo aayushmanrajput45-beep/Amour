@@ -39,6 +39,26 @@ function localParts(timezone) {
   }
 }
 
+export async function sendProactive(env, userId, kind, mainArg = null) {
+  const s = await env.DB.prepare('SELECT * FROM settings WHERE user_id = ?').bind(userId).first();
+  if (!s) return false;
+  let main = mainArg;
+  if (!main) {
+    const companions = await env.DB.prepare('SELECT * FROM companions WHERE user_id = ?').bind(userId).all();
+    main = (companions.results || [])[0] || { persona: 'girlfriend', name: 'Amour' };
+  }
+  const voice = LINES[main.persona] || LINES.girlfriend;
+  const body = voice[kind];
+  if (!body) return false;
+  const date = localParts(s.timezone).date;
+  await env.DB.prepare('INSERT INTO notifications (id, user_id, title, body, created_at) VALUES (?,?,?,?,?)')
+    .bind(uid(), userId, `${main.name} 💗`, body, new Date().toISOString()).run();
+  if (s.push_subscription) await sendPush(s.push_subscription, { title: `${main.name} 💗`, body }, env);
+  await env.DB.prepare('INSERT INTO proactive_log (id, user_id, kind, sent_on) VALUES (?,?,?,?)')
+    .bind(uid(), userId, `${kind}_test`, date).run();
+  return true;
+}
+
 export async function runProactive(env) {
   const users = await env.DB.prepare('SELECT * FROM settings WHERE notifications = 1').all();
   for (const s of users.results || []) {

@@ -6,7 +6,7 @@ import { girlfriendPack, boyfriendPack, bestfriendPack } from '../data/packs/ind
 import { randomPose } from '../data/poses.js';
 import { addMemory, extractMemories, searchMemory } from './memory.js';
 import { decrypt, encrypt } from './crypto.js';
-import { runProactive } from './proactive.js';
+import { runProactive, sendProactive } from './proactive.js';
 import { handleMedia, handleUpload } from './uploads.js';
 
 const json = (o, status = 200, headers = {}) => Response.json(o, { status, headers });
@@ -19,7 +19,7 @@ const ALLOWED_ORIGINS = new Set([
 
 function cors(request, env) {
   const origin = request.headers.get('origin') || '';
-  const ok = origin && (ALLOWED_ORIGINS.has(origin) || origin === env.APP_ORIGIN);
+  const ok = origin && (ALLOWED_ORIGINS.has(origin) || origin === env.APP_ORIGIN || /^https:\/\/[^/]+\.pages\.dev$/.test(origin));
   return ok ? {
     'access-control-allow-origin': origin,
     'access-control-allow-credentials': 'true',
@@ -213,6 +213,14 @@ export default {
         await env.DB.prepare('INSERT INTO stories (id, user_id, companion_id, media_key, caption, created_at) VALUES (?,?,?,?,?,?)')
           .bind(s.id, s.user_id, s.companion_id, s.media_key, s.caption, s.created_at).run();
         return json({ story: s }, 201);
+      }
+
+      // Test hook for real-device morning/push verification (set ALLOW_TEST_PROACTIVE=1 secret)
+      if (path === '/api/proactive/test' && method === 'POST' && env.ALLOW_TEST_PROACTIVE === '1') {
+        const b = await request.json().catch(() => ({}));
+        const c = await env.DB.prepare('SELECT * FROM companions WHERE user_id = ?').bind(user.id).first();
+        const ok = await sendProactive(env, user.id, b.kind || 'morning', c);
+        return json({ ok });
       }
 
       // Notifications + push subscribe

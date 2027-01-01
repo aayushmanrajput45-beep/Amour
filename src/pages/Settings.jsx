@@ -94,7 +94,12 @@ export default function Settings({ settings, onChange, notify }) {
         <select value={String(settings.notifications ?? 1)} onChange={(e) => patch('notifications', Number(e.target.value))}>
           <option value="1">On</option><option value="0">Off</option>
         </select>
-        <button className="btn sec" style={{ marginTop: 10 }} onClick={enablePush}>Enable push notifications 🔔</button>
+        <div className="row wrap" style={{ marginTop: 10 }}>
+          <button className="btn sec" onClick={enablePush}>Enable push notifications 🔔</button>
+          <button className="btn sec" onClick={() => api('/api/proactive/test', { method: 'POST', body: { kind: 'morning' } })
+            .then(() => notify('Test morning message sent — check notifications 🔔'))
+            .catch((e) => notify(e.message))}>Test morning message</button>
+        </div>
       </div>
 
       <div className="card">
