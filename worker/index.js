@@ -151,21 +151,26 @@ export default {
         const active = keys.active || 'gemini';
         const cfg = keys[active] || {};
         let replyText;
-        try {
-          replyText = await callAI({ provider: active, apiKey: cfg.apiKey, model: cfg.model, baseUrl: cfg.baseUrl, system, messages });
-        } catch (e) {
-          return json({ error: `AI: ${e.message}`, userStored: true }, 502);
-        }
         let pose = null;
-        if (replyText.includes('[SEND_POSE]')) {
+        // Good Night instant: girlfriend par good-night intent mile to callAI se
+        // PEHLE hi seedha aaj wala variant — model call bilkul nahi, isliye
+        // timeout/quota error aana hi nahi. Photo mangne wali baat ho to
+        // normal rasta ([SEND_POSE]) pehle jaisa hi rahega.
+        const goodnightInstant = companion.persona === 'girlfriend' && isGoodnightIntent(text) && !/photo|tasveer|dikhao|kaisi lag/i.test(text);
+        if (goodnightInstant) {
+          replyText = nightLine(localDateStr(settings.timezone));
+        } else {
+          try {
+            replyText = await callAI({ provider: active, apiKey: cfg.apiKey, model: cfg.model, baseUrl: cfg.baseUrl, system, messages });
+          } catch (e) {
+            return json({ error: `AI: ${e.message}`, userStored: true }, 502);
+          }
+        }
+        if (!goodnightInstant && replyText.includes('[SEND_POSE]')) {
           // Photo sirf tab jab user mange — boyfriend/bestfriend ke liye bhi yahi ek rasta hai.
           pose = randomPose(companion.persona === 'custom' ? 'girlfriend' : companion.persona);
           replyText = replyText.replace('[SEND_POSE]', '').trim();
-        } else if (companion.persona === 'girlfriend' && isGoodnightIntent(text)) {
-          // Good Night kisi fixed time par nahi — user jab good night bole / sone jaye,
-          // tabhi us din wala (date-rotate) variant reply karo.
-          replyText = nightLine(localDateStr(settings.timezone));
-        } else if (companion.persona === 'girlfriend') {
+        } else if (!goodnightInstant && companion.persona === 'girlfriend') {
           // Girlfriend random photo: ~15% chance, pichhli photo ke baad kam se
           // kam 6 messages gap, sad/tensed user par skip. Photo ke end me cute line.
           const lastPose = await env.DB.prepare("SELECT created_at FROM messages WHERE companion_id = ? AND role = 'assistant' AND media_key LIKE 'avatars/%' ORDER BY created_at DESC LIMIT 1").bind(companion.id).first();

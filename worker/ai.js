@@ -21,6 +21,8 @@ function safeError(msg, apiKey) {
   return apiKey ? s.replaceAll(apiKey, '[hidden]') : s;
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 async function geminiCall(url, apiKey, body) {
   const res = await fetchWithTimeout(url, {
     method: 'POST',
@@ -30,6 +32,17 @@ async function geminiCall(url, apiKey, body) {
   const data = await res.json();
   if (!res.ok) throw new Error(safeError(data.error?.message || `HTTP ${res.status}`, apiKey));
   return data.candidates?.[0] || {};
+}
+
+// Gemini 503/high-demand par 1 baar retry, 3 sec baad. Baaki errors par turant fail.
+async function geminiWithRetry(url, apiKey, body) {
+  try {
+    return await geminiCall(url, apiKey, body);
+  } catch (e) {
+    if (!/503|high demand|experiencing high demand/i.test(e.message || '')) throw e;
+    await sleep(3000);
+    return geminiCall(url, apiKey, body);
+  }
 }
 
 export async function callAI({ provider, apiKey, model, baseUrl, system, messages }) {
@@ -48,13 +61,13 @@ export async function callAI({ provider, apiKey, model, baseUrl, system, message
         })),
         generationConfig: { maxOutputTokens: MAX_OUTPUT, temperature: 0.85 },
       };
-      const cand = await geminiCall(url, apiKey, body);
+      const cand = await geminiWithRetry(url, apiKey, body);
       let reply = cand.content?.parts?.map((p) => p.text).join('') || '';
 
       // If Gemini hit the token limit, make one continuation call and append
       // so the message never ends abruptly in the middle of a word.
       if (cand.finishReason === 'MAX_TOKENS' && reply) {
-        const next = await geminiCall(url, apiKey, {
+        const next = await geminiWithRetry(url, apiKey, {
           ...body,
           contents: [
             ...body.contents,
