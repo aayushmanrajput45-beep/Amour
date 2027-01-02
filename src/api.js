@@ -1,5 +1,6 @@
 // Single small fetch wrapper. All heavy work stays on the Cloudflare Worker.
 // VITE_API_BASE points native (Capacitor/Tauri) builds at the deployed Worker/Pages URL.
+import { CDN_BASE } from '../data/poses.js';
 const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
 const TOKEN = 'amour_session_token';
 const urlFor = (p) => (p.startsWith('/api') ? BASE + p : p);
@@ -11,6 +12,9 @@ let demoMode = null;
 
 export function mediaUrl(key) {
   if (!key) return '';
+  // Companion avatar/pose images: GitHub repo via jsDelivr CDN, never Worker/KV.
+  // User chat photos keep KV keys and still load via /api/media/.
+  if (key.startsWith('avatars/')) return `${CDN_BASE}/${key}`;
   return key.startsWith('blob:') || key.startsWith('data:') || key.startsWith('http') ? key : urlFor('/api/media/' + key);
 }
 
