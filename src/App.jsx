@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { api } from './api.js';
 import Logo from './components/Logo.jsx';
 import { computeFestival, computeMood } from './lib/theme.js';
+import { extractLinkToken } from './lib/authLink.js';
 
 // Pehli paint se pehle hi sahi mood (koi flash nahi); baad me settings.timezone se update hoga.
 try {
@@ -39,6 +40,48 @@ export default function App() {
     document.documentElement.dataset.mood = computeMood(settings.timezone);
     document.documentElement.dataset.festival = computeFestival(settings.timezone);
   }, [settings.theme, settings.timezone]);
+
+  // Tauri deep link (Windows app): amour://auth?link=TOKEN aaye to verify karke login.
+  // Web/PWA par ye kuch nahi karta (pehle Tauri runtime check). Cold start par
+  // getCurrent(), chalti app me onOpenUrl + single-instance wala event — dedupe ke saath.
+  useEffect(() => {
+    let cancelled = false;
+    let unlistenOpen = null;
+    let unlistenEvt = null;
+    const seen = new Map();
+    async function handleToken(token) {
+      if (!token) return;
+      const now = Date.now();
+      if (seen.get(token) && now - seen.get(token) < 5000) return;
+      seen.set(token, now);
+      try {
+        const d = await api('/api/auth/verify', { method: 'POST', body: { token } });
+        if (cancelled) return;
+        setUser(d.user);
+        setDemo(!!d.demo);
+        load();
+      } catch { /* galat/expire link par chup raho — koi error loop nahi */ }
+    }
+    (async () => {
+      try {
+        if (!('__TAURI_INTERNALS__' in window) && !('__TAURI_IPC__' in window)) return;
+        const dl = await import('@tauri-apps/plugin-deep-link');
+        const urls = await dl.getCurrent().catch(() => null);
+        if (cancelled) return;
+        (urls || []).forEach((u) => handleToken(extractLinkToken(u)));
+        unlistenOpen = await dl.onOpenUrl((list) => (list || []).forEach((u) => handleToken(extractLinkToken(u))));
+        try {
+          const ev = await import('@tauri-apps/api/event');
+          unlistenEvt = await ev.listen('deep-link://new-url', (e) => handleToken(extractLinkToken(e.payload)));
+        } catch {}
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+      try { unlistenOpen?.(); } catch {}
+      try { unlistenEvt?.(); } catch {}
+    };
+  }, []);
 
   async function load() {
     try {
