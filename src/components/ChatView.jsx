@@ -3,6 +3,7 @@ import { api, uploadMedia, mediaUrl } from '../api.js';
 import { speak, listen, speechSupported } from '../lib/speech.js';
 import { toWebP } from '../lib/media.js';
 import VirtualList from './VirtualList.jsx';
+import { burstHearts, confettiHearts } from '../lib/fx.js';
 
 const STICKERS = ['💗', '🥰', '😂', '🫶', '✨', '☕', '🌙', '🎉', '😭', '🤝'];
 const REACTS = ['💗', '😂', '🫶', '✨'];
@@ -15,6 +16,7 @@ export default function ChatView({ companion, onState, notify }) {
   const [sig, setSig] = useState(0);
   const fileRef = useRef(null);
   const listening = useRef(false);
+  const levelRef = useRef(null); // level-up confetti ke liye pichhla level
 
   useEffect(() => {
     setMessages([]);
@@ -34,7 +36,12 @@ export default function ChatView({ companion, onState, notify }) {
     setSig((s) => s + 1);
     try {
       const d = await api('/api/chat', { method: 'POST', body: { companionId: companion.id, text: body, kind, mediaKey } });
-      if (d.state) onState?.(d.state);
+      if (d.state) {
+        onState?.(d.state);
+        const lv = d.state.level;
+        if (lv != null && levelRef.current != null && lv > levelRef.current) confettiHearts();
+        if (lv != null) levelRef.current = lv;
+      }
       // Girlfriend multi-bubble: '|||' wale reply alag-alag bubbles me dikhao (khaali nahi).
       const parts = (Array.isArray(d.bubbles) && d.bubbles.length ? d.bubbles : (companion.persona === 'girlfriend' ? String(d.reply || '').split('|||').map((s) => s.trim()).filter(Boolean) : [d.reply]));
       setMessages((m) => [...m, ...parts.map((t, i) => ({
@@ -94,12 +101,12 @@ export default function ChatView({ companion, onState, notify }) {
           {m.kind === 'sticker' && !m.text ? <span style={{ fontSize: 34 }}>{m.media_key}</span> : null}
           {m.kind !== 'sticker' && m.text ? <span>{m.text}</span> : null}
           {m.kind === 'image' && m.media_key && !m.media_key.startsWith('avatars/') ? <div className="photo-box"><img loading="lazy" src={mediaUrl(m.media_key)} alt="photo" onError={hidePhotoBox} /></div> : null}
-          {pose ? <div className="photo-box"><img loading="lazy" src={pose.thumb || pose.url} alt="avatar pose" onError={hidePhotoBox} /></div> : null}
+          {pose ? <div className={'photo-box' + (companion.persona === 'girlfriend' ? ' shine' : '')}><img loading="lazy" src={pose.thumb || pose.url} alt="avatar pose" onError={hidePhotoBox} /></div> : null}
           <div className="row wrap">
             {Object.entries(reactions).map(([e, c]) => <span key={e} className="badge">{e} {c}</span>)}
             {m.role === 'assistant' && m.kind !== 'error' && (
               <div className="row" style={{ gap: 2 }}>
-                {REACTS.map((e) => <button key={e} className="btn sm sec" onClick={() => react(m.id, e)} title="React">{e}</button>)}
+                {REACTS.map((e) => <button key={e} className="btn sm sec" onClick={(ev) => { burstHearts(ev.currentTarget); react(m.id, e); }} title="React">{e}</button>)}
                 {speechSupported.tts && <button className="btn sm sec" onClick={() => speak(m.text)}>🔊</button>}
               </div>
             )}
@@ -114,7 +121,7 @@ export default function ChatView({ companion, onState, notify }) {
       <div className="banner">
         <b>{companion.name}</b> · {companion.persona} · SFW 13+
         <span className="spacer" />
-        {busy ? 'typing…' : 'online 💗'}
+        {busy ? <span><span className="tdots" aria-hidden="true"><i /><i /><i /></span>typing</span> : 'online 💗'}
       </div>
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         <VirtualList items={messages} renderItem={renderMsg} getKey={(m) => m.id} bottomSignal={sig} />

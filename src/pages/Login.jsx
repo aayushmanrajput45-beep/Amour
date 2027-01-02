@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { api } from '../api.js';
+import Logo from '../components/Logo.jsx';
 
 export default function Login({ onLogin, notify }) {
   const [email, setEmail] = useState('');
@@ -42,8 +43,7 @@ export default function Login({ onLogin, notify }) {
   return (
     <div style={{ maxWidth: 420, margin: '8vh auto', padding: 14 }}>
       <div className="card">
-        <div style={{ fontSize: 44, textAlign: 'center' }}>💗</div>
-        <h1 style={{ textAlign: 'center' }}>Amour</h1>
+        <div style={{ textAlign: 'center', fontSize: 36 }}><Logo heart={54} /></div>
         <p className="muted" style={{ textAlign: 'center' }}>Your AI companion that feels real.<br />100% free · BYOK · SFW 13+</p>
         <form onSubmit={requestLink}>
           <label>Email (magic link, no password)</label>
