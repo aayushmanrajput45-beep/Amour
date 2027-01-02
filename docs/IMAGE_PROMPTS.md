@@ -38,6 +38,23 @@ Free jsDelivr GitHub CDN — no Worker/KV round-trip:
 4. Done — after merging to `main`, jsDelivr serves it (may take a few
    minutes to refresh its cache). No redeploy needed.
 
+## Pehle lokal PNGs ko WebP me badlo (convert script)
+
+Generated images pehle tumhare computer ke **Downloads** folder me PNGs ke
+roop me aayengi — naam exact aise rakho: `aditi-001.png` … `aditi-025.png`
+aur `arjun-001.png` … `arjun-005.png`. Phir:
+
+1. Ek baar (sirf pehli baar): `pip install pillow`
+2. Repo folder me chalao: `python scripts/convert-avatars.py`
+3. Script khud bana degi:
+   - `avatars/girlfriend/001.webp`–`025.webp` (width max 720) + `thumbs/` (width 240)
+   - `avatars/boyfriend/001.webp`–`005.webp` + thumbs (arjun wali PNGs se)
+   - `avatars/bestfriend/` me girlfriend wali hi files copy (Riya = same
+     images, user decision) + thumbs bhi
+4. Koi file missing ho to script uska naam print karegi aur rukegi nahi —
+   aage ki files phir bhi ban jayengi. Script sirf files banati hai, khud
+   kuch upload nahi karti; files banne ke baad tum git se commit/push karna.
+
 ## What did NOT change
 
 - **Chat photo attach (📷 in chat) still uploads to KV** via
