@@ -4,7 +4,7 @@ import { callAI } from './ai.js';
 import { buildSystemPrompt } from '../data/personas.js';
 import { girlfriendPack, boyfriendPack, bestfriendPack } from '../data/packs/index.js';
 import { randomPose, shouldSendRandomPhoto, cuteLineFor, splitBubbles, isGoodnightIntent } from '../data/poses.js';
-import { nightLine } from '../data/textBanks.js';
+import { morningLine, nightLine } from '../data/textBanks.js';
 import { addMemory, extractMemories, searchMemory } from './memory.js';
 import { decrypt, encrypt } from './crypto.js';
 import { runProactive, sendProactive } from './proactive.js';
@@ -26,6 +26,22 @@ function timeMoodLabel(hour) {
   if (hour >= 12 && hour < 17) return 'dophar wala bore/masti mood';
   if (hour >= 17 && hour < 21) return 'shaam wala halka chill mood';
   return 'raat wala sleepy soft mood';
+}
+
+// Photo mange to bina model call ke turant photo (good-night jaisa instant rasta).
+// "photo achhi hai" jaisi normal baat is regex me nahi pakdi jati.
+const PHOTO_INTENT = /(photo|pic|tasveer).*(bhejo|dikhao|send|chahiye)|(bhejo|dikhao|send).*(photo|pic|tasveer)/i;
+// Boyfriend/bestfriend photo instant ke liye chhoti rotating lines (roz badalti hain).
+const SIMPLE_PHOTO_LINES = [
+  'Ye lo meri photo 📷',
+  'Dekho, ye wali bhej di maine',
+  'Photo bhej di, kaisi lagi?',
+  'Ye raha mera ek shot 📸',
+  'Meri photo tumhare liye 💗',
+];
+function simplePhotoLine(dateStr) {
+  const day = Number(String(dateStr || '').slice(-2)) || 1;
+  return SIMPLE_PHOTO_LINES[(day - 1) % SIMPLE_PHOTO_LINES.length];
 }
 
 const json = (o, status = 200, headers = {}) => Response.json(o, { status, headers });
@@ -152,25 +168,34 @@ export default {
         const cfg = keys[active] || {};
         let replyText;
         let pose = null;
-        // Good Night instant: girlfriend par good-night intent mile to callAI se
-        // PEHLE hi seedha aaj wala variant — model call bilkul nahi, isliye
-        // timeout/quota error aana hi nahi. Photo mangne wali baat ho to
-        // normal rasta ([SEND_POSE]) pehle jaisa hi rahega.
-        const goodnightInstant = companion.persona === 'girlfriend' && isGoodnightIntent(text) && !/photo|tasveer|dikhao|kaisi lag/i.test(text);
-        if (goodnightInstant) {
+        // Instant raste (model call bilkul nahi — isliye timeout/quota error aata hi nahi).
+        // Order: pehle photo intent, phir good-night, phir good-morning, warna model.
+        const photoInstant = PHOTO_INTENT.test(text);
+        const goodnightInstant = companion.persona === 'girlfriend' && isGoodnightIntent(text);
+        const goodmorningInstant = companion.persona === 'girlfriend' && /good\s*morning|suprabhat/i.test(text);
+        const instantReply = photoInstant || goodnightInstant || goodmorningInstant;
+        if (photoInstant) {
+          // Turant uploaded-limit ke andar wali random pose + line, bina model ke.
+          pose = randomPose(companion.persona === 'custom' ? 'girlfriend' : companion.persona);
+          replyText = (companion.persona === 'girlfriend' || companion.persona === 'custom')
+            ? cuteLineFor(pose)
+            : simplePhotoLine(localDateStr(settings.timezone));
+        } else if (goodnightInstant) {
           replyText = nightLine(localDateStr(settings.timezone));
+        } else if (goodmorningInstant) {
+          replyText = morningLine(localDateStr(settings.timezone));
         } else {
           try {
             replyText = await callAI({ provider: active, apiKey: cfg.apiKey, model: cfg.model, baseUrl: cfg.baseUrl, system, messages });
           } catch (e) {
-            return json({ error: `AI: ${e.message}`, userStored: true }, 502);
+            return json({ error: e.friendly ? e.message : `AI: ${e.message}`, userStored: true }, 502);
           }
         }
-        if (!goodnightInstant && replyText.includes('[SEND_POSE]')) {
+        if (!instantReply && replyText.includes('[SEND_POSE]')) {
           // Photo sirf tab jab user mange — boyfriend/bestfriend ke liye bhi yahi ek rasta hai.
           pose = randomPose(companion.persona === 'custom' ? 'girlfriend' : companion.persona);
           replyText = replyText.replace('[SEND_POSE]', '').trim();
-        } else if (!goodnightInstant && companion.persona === 'girlfriend') {
+        } else if (!instantReply && companion.persona === 'girlfriend') {
           // Girlfriend random photo: ~15% chance, pichhli photo ke baad kam se
           // kam 6 messages gap, sad/tensed user par skip. Photo ke end me cute line.
           const lastPose = await env.DB.prepare("SELECT created_at FROM messages WHERE companion_id = ? AND role = 'assistant' AND media_key LIKE 'avatars/%' ORDER BY created_at DESC LIMIT 1").bind(companion.id).first();
