@@ -3,7 +3,7 @@ import { uid } from './crypto.js';
 import { callAI } from './ai.js';
 import { buildSystemPrompt } from '../data/personas.js';
 import { girlfriendPack, boyfriendPack, bestfriendPack } from '../data/packs/index.js';
-import { randomPose } from '../data/poses.js';
+import { randomPose, shouldSendRandomPhoto, cuteLineFor } from '../data/poses.js';
 import { addMemory, extractMemories, searchMemory } from './memory.js';
 import { decrypt, encrypt } from './crypto.js';
 import { runProactive, sendProactive } from './proactive.js';
@@ -126,8 +126,22 @@ export default {
         }
         let pose = null;
         if (replyText.includes('[SEND_POSE]')) {
+          // Photo sirf tab jab user mange — boyfriend/bestfriend ke liye bhi yahi ek rasta hai.
           pose = randomPose(companion.persona === 'custom' ? 'girlfriend' : companion.persona);
           replyText = replyText.replace('[SEND_POSE]', '').trim();
+        } else if (companion.persona === 'girlfriend') {
+          // Girlfriend random photo: ~15% chance, pichhli photo ke baad kam se
+          // kam 6 messages gap, sad/tensed user par skip. Photo ke end me cute line.
+          const lastPose = await env.DB.prepare("SELECT created_at FROM messages WHERE companion_id = ? AND role = 'assistant' AND media_key LIKE 'avatars/%' ORDER BY created_at DESC LIMIT 1").bind(companion.id).first();
+          let sincePhoto = Infinity;
+          if (lastPose?.created_at) {
+            const c = await env.DB.prepare('SELECT COUNT(*) AS c FROM messages WHERE companion_id = ? AND created_at > ?').bind(companion.id, lastPose.created_at).first();
+            sincePhoto = c?.c || 0;
+          }
+          if (shouldSendRandomPhoto({ persona: companion.persona, text, messagesSincePhoto: sincePhoto })) {
+            pose = randomPose('girlfriend');
+            if (pose) replyText = replyText.trim() ? `${replyText.trim()}\n${cuteLineFor(pose)}` : cuteLineFor(pose);
+          }
         }
         const reply = replyText || 'Haan main yahin hoon 💗';
         await env.DB.prepare('INSERT INTO messages (id, user_id, companion_id, role, text, kind, media_key, created_at) VALUES (?,?,?,?,?,?,?,?)')

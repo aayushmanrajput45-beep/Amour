@@ -11,6 +11,10 @@ export function avatarUrl(key) {
   return key ? `${CDN_BASE}/${key}` : '';
 }
 
+// Sirf inhi numbers ki photos repo me uploaded hain — randomPose INHI me se
+// pick karega, missing photo (broken image) kabhi nahi bhejega.
+export const UPLOADED = { girlfriend: 25, boyfriend: 5, bestfriend: 25 };
+
 export const OUTFITS = {
   girlfriend: ['pastel kurti', 'oversized hoodie', 'summer dress', 'denim jacket and jeans', 'cozy sweater', 'ethnic lehenga', 'casual tee and skirt', 'rainy-day trench', 'saree', 'evening gown'],
   boyfriend: ['casual shirt and jeans', 'hoodie', 'blazer', 'kurta', 'varsity jacket', 'sweater', 'linen shirt', 't-shirt and joggers', 'coat', 'formal suit'],
@@ -69,10 +73,42 @@ export function imagePrompt(entry, { age = 24 } = {}) {
 }
 
 // Hook: pick a random pose for "[SEND_POSE]" and return its GitHub CDN URLs
-// (jsDelivr). If the owner has not uploaded that file yet, the client shows a
-// prompt/placeholder fallback instead of a broken image.
+// (jsDelivr). Sirf UPLOADED range (001..UPLOADED[persona]) me se pick hota hai.
 export function randomPose(persona, rand = Math.random) {
-  const list = poseManifest(persona);
-  const entry = list[Math.floor(rand() * list.length)];
+  const p = OUTFITS[persona] ? persona : 'girlfriend';
+  const limit = UPLOADED[p] || 0;
+  if (!limit) return null;
+  const list = poseManifest(p).slice(0, limit);
+  const entry = list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
   return { ...entry, url: avatarUrl(entry.key), thumb: avatarUrl(entry.thumbKey), prompt: imagePrompt(entry) };
+}
+
+// Girlfriend ke random photo ke saath end me judne wali cute lines (photo
+// number se rotate hoti hain — 001 pehli line, 002 dusri, 006 phir pehli...).
+export const POSE_LINES = [
+  'Kaisi lag rahi hoon? 🥺💗',
+  'Ye wali dekho, achhi lag rahi hoon na? 😊',
+  'Photo bhej di, dekha kya? 💗',
+  'Kaisi lagi meri ye wali photo? 🥰',
+  'Tumhare liye special photo, achhi hai na? 💖',
+];
+
+export function cuteLineFor(entry) {
+  const n = Number(String(entry?.id || '').split('-').pop()) || 1;
+  return POSE_LINES[(n - 1) % POSE_LINES.length];
+}
+
+// User sad/tensed lage to random photo skip (photo us time sahi nahi lagti).
+export function isSadOrTensed(text = '') {
+  return /sad|tired|stress|tensed|tension|anxious|upset|udaas|pareshan|thaka|akela|alone|cry|rona/i.test(String(text));
+}
+
+// Girlfriend random photo rule: ~15% chance, pichhli photo ke baad kam se
+// kam 6 messages ka gap, sad/tensed par skip. Boyfriend/bestfriend ke liye
+// hamesha false — unki photo sirf "[SEND_POSE]" (user mange) par aati hai.
+export function shouldSendRandomPhoto({ persona, text = '', messagesSincePhoto = Infinity, rand = Math.random } = {}) {
+  if (persona !== 'girlfriend') return false;
+  if (messagesSincePhoto < 6) return false;
+  if (isSadOrTensed(text)) return false;
+  return rand() < 0.15;
 }

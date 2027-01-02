@@ -6,12 +6,11 @@ const Home = lazy(() => import('./pages/Home.jsx'));
 const Companions = lazy(() => import('./pages/Companions.jsx'));
 const ChatView = lazy(() => import('./components/ChatView.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
-const Avatars = lazy(() => import('./pages/Avatars.jsx'));
 const Stories = lazy(() => import('./pages/Stories.jsx'));
 const Memory = lazy(() => import('./pages/Memory.jsx'));
 const Relationship = lazy(() => import('./pages/Relationship.jsx'));
 
-const TABS = ['Home', 'Companions', 'Chat', 'Avatars', 'Stories', 'Memory', 'Bond', 'Settings'];
+const TABS = ['Home', 'Companions', 'Chat', 'Stories', 'Memory', 'Bond', 'Settings'];
 
 export default function App() {
   const [user, setUser] = useState(undefined);
@@ -64,7 +63,6 @@ export default function App() {
       case 'Home': return <Home user={user} demo={demo} companions={companions} active={active} settings={settings} onGo={setTab} onPick={setActive} notify={notify} />;
       case 'Companions': return <Companions companions={companions} active={active} onPick={(c) => { setActive(c); setTab('Chat'); }} onChange={setCompanions} notify={notify} />;
       case 'Chat': return active ? <ChatView companion={active} onState={(st) => setSettings((s) => ({ ...s, ...st }))} notify={notify} /> : <div className="card">Pick a companion first.</div>;
-      case 'Avatars': return active ? <Avatars companion={active} onChange={(c) => { setActive(c); setCompanions((l) => l.map((x) => x.id === c.id ? c : x)); }} notify={notify} /> : <div className="card">Pick a companion first.</div>;
       case 'Stories': return <Stories companions={companions} notify={notify} />;
       case 'Memory': return <Memory notify={notify} />;
       case 'Bond': return <Relationship settings={settings} companions={companions} onChange={setSettings} notify={notify} />;
