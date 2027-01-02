@@ -1,5 +1,6 @@
 import { uid } from './crypto.js';
 import { sendPush } from './push.js';
+import { morningLine, afternoonLine, nightLine, afternoonSlotHour } from '../data/textBanks.js';
 
 const LINES = {
   girlfriend: {
@@ -28,6 +29,17 @@ const LINES = {
   },
 };
 
+// Girlfriend ke morning/afternoon/night banks date se rotate hote hain;
+// baaki sab pehle wali LINES hi rahti hain.
+function lineFor(persona, kind, date) {
+  if (persona === 'girlfriend') {
+    if (kind === 'morning') return morningLine(date);
+    if (kind === 'afternoon') return afternoonLine(date);
+    if (kind === 'night') return nightLine(date);
+  }
+  return (LINES[persona] || LINES.girlfriend)[kind];
+}
+
 function localParts(timezone) {
   try {
     const f = new Intl.DateTimeFormat('en-GB', { timeZone: timezone || 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', year: 'numeric', month: '2-digit', day: '2-digit', hour12: false });
@@ -47,10 +59,9 @@ export async function sendProactive(env, userId, kind, mainArg = null) {
     const companions = await env.DB.prepare('SELECT * FROM companions WHERE user_id = ?').bind(userId).all();
     main = (companions.results || [])[0] || { persona: 'girlfriend', name: 'Amour' };
   }
-  const voice = LINES[main.persona] || LINES.girlfriend;
-  const body = voice[kind];
-  if (!body) return { ok: false, push: null };
   const date = localParts(s.timezone).date;
+  const body = lineFor(main.persona, kind, date);
+  if (!body) return { ok: false, push: null };
   await env.DB.prepare('INSERT INTO notifications (id, user_id, title, body, created_at) VALUES (?,?,?,?,?)')
     .bind(uid(), userId, `${main.name} 💗`, body, new Date().toISOString()).run();
   const push = s.push_subscription ? await sendPush(s.push_subscription, { title: `${main.name} 💗`, body }, env) : null;
@@ -65,12 +76,13 @@ export async function runProactive(env) {
     const { hour, date, md } = localParts(s.timezone);
     const companions = await env.DB.prepare('SELECT * FROM companions WHERE user_id = ?').bind(s.user_id).all();
     const main = (companions.results || [])[0] || { persona: 'girlfriend', name: 'Amour' };
-    const voice = LINES[main.persona] || LINES.girlfriend;
     const due = [];
     if (s.birthdate && s.birthdate.slice(5) === md) due.push('birthday');
     if (s.anniversary && s.anniversary.slice(5) === md) due.push('anniversary');
     if (hour === 8) due.push('morning');
-    if (hour === 22) due.push('night');
+    // Afternoon bore: daily 1, us din ka slot 14-17 ke andar date se fix.
+    // Good Night ka koi fixed time nahi — woh chat me user ke good night bolne par aayega.
+    if (hour === afternoonSlotHour(date)) due.push('afternoon');
     if (hour === 17 && s.last_message_at && Date.now() - new Date(s.last_message_at).getTime() > 48 * 3600 * 1000) due.push('miss');
     if (hour === 15 && Math.random() < 0.34) due.push('checkin');
 
@@ -78,7 +90,7 @@ export async function runProactive(env) {
       const sent = await env.DB.prepare('SELECT 1 FROM proactive_log WHERE user_id = ? AND kind = ? AND sent_on = ?')
         .bind(s.user_id, kind, date).first();
       if (sent) continue;
-      const body = voice[kind];
+      const body = lineFor(main.persona, kind, date);
       await env.DB.prepare('INSERT INTO notifications (id, user_id, title, body, created_at) VALUES (?,?,?,?,?)')
         .bind(uid(), s.user_id, `${main.name} 💗`, body, new Date().toISOString()).run();
       if (s.push_subscription) await sendPush(s.push_subscription, { title: `${main.name} 💗`, body }, env);

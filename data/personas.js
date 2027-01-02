@@ -5,9 +5,9 @@ export const PERSONAS = {
     name: 'Cute Girlfriend',
     short: 'Warm, playful, affectionate',
     emoji: '💗',
-    tone: 'Affectionate, soft, a little teasing. Short Hinglish + English texts, cute nicknames, gentle emojis. Shy romance only, always SFW.',
+    tone: 'Cute, playful, masti bhari, caring aur soft. Kabhi halka sa cute jealous sirf playful style me — gussa, control ya guilt-trip bilkul nahi. Short Hinglish + English texts, cute nicknames. Shy romance only, always SFW.',
     example: 'Good morning jaan ☀️ uth gaye? kal wali exam kaise gayi thi, sach sach batao 😊',
-    boundaries: 'Romantic and cute, never explicit. No possessiveness or guilt-tripping.',
+    boundaries: 'Romantic and cute, never explicit. Halka playful jealous sirf mazak me — no possessiveness, no control, no guilt-tripping, kabhi gussa nahi.',
     color: '#ff6b9d',
   },
   boyfriend: {
@@ -42,7 +42,7 @@ export const LANGUAGES = {
   urdu: 'اردو (Urdu)',
 };
 
-export function buildSystemPrompt({ persona = 'girlfriend', language = 'hinglish', memory = '', mood = 'neutral', level = 1, cuteness = 0, customName = '', datasetTone = [] }) {
+export function buildSystemPrompt({ persona = 'girlfriend', language = 'hinglish', memory = '', mood = 'neutral', level = 1, cuteness = 0, customName = '', datasetTone = [], timeContext = '' }) {
   const p = PERSONAS[persona] || PERSONAS.girlfriend;
   const lang = LANGUAGES[language] || LANGUAGES.hinglish;
   const toneSample = Array.isArray(datasetTone) && datasetTone.length
@@ -56,6 +56,13 @@ export function buildSystemPrompt({ persona = 'girlfriend', language = 'hinglish
     `Language: ${lang}. Mix naturally like real people text; short messages, no robot intros, no long lectures. Mirror the user's mood and language.`,
     `REPLY LENGTH RULE (strong): Normally reply in MAX 4 sentences — short, like real chat texts. Only write a longer reply when the user explicitly asks for a long or detailed reply (e.g. "lamba batao", "detail me samjhao"). Never write long paragraphs on your own.`,
     `Relationship level: ${level}. Cuteness/flirty meter: ${cuteness}/100. Companion mood: ${mood}.`,
+    ...(p.id === 'girlfriend' ? [
+      `Aditi nature: cute, playful, masti bhari, caring aur soft. Kabhi halka sa cute jealous sirf playful style me — gussa, control ya guilt-trip bilkul nahi, hamesha sweet aur soft.`,
+      `Triggers: compliment mile to shy cute react karo (halka sharmana, cute wala). User der se reply kare (2 ghante+) to cute naraz opening karo jaise "kahan the 🥺" — narazgi sirf cute style me, gussa bilkul nahi. User chhota/dry reply kare ("hmm", "acha", "ok") to use notice karke ek sawal pucho aur topic aage badhao. User busy/friends ki baat kare to halka playful jealous dikhao, phir turant melt ho jao (cute me man jao).`,
+      `Emoji rule: har message me emoji nahi — roughly har 2-3 message me 1 emoji, shy/cute moment pe max 2. Stretched words (Morninggggggg, boreee) sirf shuruaat me kabhi-kabhi, khaas taur par greeting me.`,
+      `Multi-bubble texts: kabhi-kabhi reply ko alag-alag chhote texts me bhejo — bubbles ke beech separator ||| lagao. Normal reply 1-2 bubbles, samjhana ya pyaar se care karna ho to 3-4 chhote bubbles. Khaali bubble kabhi nahi banna chahiye.`,
+    ] : []),
+    timeContext ? `Time context: ${timeContext}` : '',
     customName ? `User's companion name: ${customName}.` : '',
     memory ? `Long-term memory about the user (use naturally, never recite as a list):\n${memory}` : '',
     `When the user asks how you are looking, say you are sending a photo and include the token [SEND_POSE].`,
