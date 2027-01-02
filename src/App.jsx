@@ -1,6 +1,16 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { api } from './api.js';
 import Logo from './components/Logo.jsx';
+import { computeFestival, computeMood } from './lib/theme.js';
+
+// Pehli paint se pehle hi sahi mood (koi flash nahi); baad me settings.timezone se update hoga.
+try {
+  document.documentElement.dataset.mood = computeMood(undefined);
+  document.documentElement.dataset.festival = computeFestival(undefined);
+} catch {}
+
+const STARS_A = Array.from({ length: 20 }, (_, i) => ({ left: `${(i * 53 + 7) % 97}%`, top: `${(i * 31 + 11) % 85}%`, delay: `${(i % 5) * 0.6}s` }));
+const STARS_B = Array.from({ length: 20 }, (_, i) => ({ left: `${(i * 37 + 19) % 97}%`, top: `${(i * 43 + 5) % 85}%`, delay: `${(i % 4) * 0.8}s` }));
 
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Home = lazy(() => import('./pages/Home.jsx'));
@@ -26,7 +36,9 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme === 'light' ? 'light' : 'dark';
-  }, [settings.theme]);
+    document.documentElement.dataset.mood = computeMood(settings.timezone);
+    document.documentElement.dataset.festival = computeFestival(settings.timezone);
+  }, [settings.theme, settings.timezone]);
 
   async function load() {
     try {
@@ -56,8 +68,16 @@ export default function App() {
     setUser(null); setActive(null); setTab('Home');
   }
 
-  if (user === undefined) return <div className="app"><main><div className="splash"><Logo heart={54} /><div className="skl-wrap"><div className="skl" /><div className="skl" /><div className="skl" /></div></div></main></div>;
-  if (!user) return <Suspense fallback={<main>Loading…</main>}><Login onLogin={onLogin} notify={notify} /></Suspense>;
+  const deco = (
+    <>
+      <div className="stars-a" aria-hidden="true">{STARS_A.map((s, i) => <i key={i} style={{ left: s.left, top: s.top, animationDelay: s.delay }} />)}</div>
+      <div className="stars-b" aria-hidden="true">{STARS_B.map((s, i) => <i key={i} style={{ left: s.left, top: s.top, animationDelay: s.delay }} />)}</div>
+      <div className="fest-lights" aria-hidden="true" />
+    </>
+  );
+
+  if (user === undefined) return <>{deco}<div className="app"><main><div className="splash"><Logo heart={54} /><div className="skl-wrap"><div className="skl" /><div className="skl" /><div className="skl" /></div></div></main></div></>;
+  if (!user) return <>{deco}<Suspense fallback={<main>Loading…</main>}><Login onLogin={onLogin} notify={notify} /></Suspense></>;
 
   const page = () => {
     switch (tab) {
@@ -73,7 +93,9 @@ export default function App() {
   };
 
   return (
-    <div className="app">
+    <>
+      {deco}
+      <div className="app">
       <header className="top">
         <span className="brand"><Logo heart={22} /></span>
         {demo && <span className="pill">Preview mode</span>}
@@ -90,6 +112,7 @@ export default function App() {
         </div>
       </main>
       {toast && <div className="toast">{toast}</div>}
-    </div>
+      </div>
+    </>
   );
 }

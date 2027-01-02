@@ -1,9 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, uploadMedia, mediaUrl } from '../api.js';
 import { speak, listen, speechSupported } from '../lib/speech.js';
 import { toWebP } from '../lib/media.js';
 import VirtualList from './VirtualList.jsx';
-import { burstHearts, confettiHearts } from '../lib/fx.js';
+import { burstAt, burstHearts, confettiHearts, flyHeart, popBigHeart, reducedMotion, rmsToScale } from '../lib/fx.js';
+
+const HEART_D = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
+const FLOAT_HEARTS = [
+  { left: '15%', size: 11, delay: '0s', color: '#ffffffcc' },
+  { left: '33%', size: 14, delay: '0.7s', color: '#ffb3c9' },
+  { left: '51%', size: 10, delay: '1.3s', color: '#ffffff' },
+  { left: '67%', size: 13, delay: '1.9s', color: '#ff8fb3cc' },
+  { left: '82%', size: 11, delay: '2.6s', color: '#ffffffb3' },
+];
 
 const STICKERS = ['💗', '🥰', '😂', '🫶', '✨', '☕', '🌙', '🎉', '😭', '🤝'];
 const REACTS = ['💗', '😂', '🫶', '✨'];
@@ -17,6 +26,37 @@ export default function ChatView({ companion, onState, notify }) {
   const fileRef = useRef(null);
   const listening = useRef(false);
   const levelRef = useRef(null); // level-up confetti ke liye pichhla level
+  const stopListenRef = useRef(null);
+  const meterRef = useRef(null);
+  const barsRef = useRef(null);
+  const lastTapRef = useRef(0);
+  const aliveIO = useRef(null);
+  const [viewer, setViewer] = useState(null);
+  // Living photo: off-screen ho to uski animations pause.
+  const aliveRef = useCallback((el) => {
+    if (!el) return;
+    if (!aliveIO.current && typeof IntersectionObserver !== 'undefined') {
+      aliveIO.current = new IntersectionObserver((entries) => {
+        entries.forEach((en) => en.target.classList.toggle('paused', !en.isIntersecting));
+      }, { threshold: 0.02 });
+    }
+    aliveIO.current?.observe(el);
+  }, []);
+
+  useEffect(() => () => {
+    stopMeter();
+    try { stopListenRef.current?.(); } catch {}
+    aliveIO.current?.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!viewer) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setViewer(null); };
+    document.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prevOverflow; };
+  }, [viewer]);
 
   useEffect(() => {
     setMessages([]);
@@ -34,6 +74,14 @@ export default function ChatView({ companion, onState, notify }) {
     const now = new Date().toISOString();
     setMessages((m) => [...m, { id: 'tmp-' + Date.now(), role: 'user', text: body, kind, media_key: mediaKey, reactions: '{}', created_at: now }]);
     setSig((s) => s + 1);
+    // Ek chhota heart user bubble se Aditi ki photo ki taraf udta hai (ek time par ek hi).
+    if (companion.persona === 'girlfriend') {
+      requestAnimationFrame(() => {
+        const mine = document.querySelectorAll('.msg.me');
+        const boxes = document.querySelectorAll('.photo-box.shine');
+        flyHeart(mine[mine.length - 1], boxes[boxes.length - 1] || document.querySelector('.chat .banner'));
+      });
+    }
     try {
       const d = await api('/api/chat', { method: 'POST', body: { companionId: companion.id, text: body, kind, mediaKey } });
       if (d.state) {
@@ -71,11 +119,65 @@ export default function ChatView({ companion, onState, notify }) {
     e.target.value = '';
   }
 
+  function cleanupVoice() {
+    listening.current = false;
+    setTray('');
+    try { stopListenRef.current?.(); } catch {}
+    stopListenRef.current = null;
+    stopMeter();
+  }
+
+  function stopMeter() {
+    const m = meterRef.current;
+    if (!m) return;
+    meterRef.current = null;
+    cancelAnimationFrame(m.raf);
+    m.stream?.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+    try { m.ctx?.close?.().catch?.(() => {}); } catch {}
+  }
+
+  // Mic level se live wave bars; na mile / permission na mile to CSS fallback bounce.
+  async function startMeter() {
+    if (reducedMotion() || !navigator?.mediaDevices?.getUserMedia) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!listening.current) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const ctx = new AC();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      meterRef.current = { ctx, stream, raf: 0 };
+      const bars = barsRef.current;
+      const els = bars?.querySelectorAll('i');
+      if (!bars || !els?.length) { stopMeter(); return; }
+      bars.classList.remove('css');
+      const smooth = [0.3, 0.3, 0.3, 0.3, 0.3];
+      const loop = () => {
+        if (!meterRef.current) return;
+        analyser.getByteFrequencyData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i];
+        const rms = (sum / Math.max(1, data.length)) / 255;
+        els.forEach((b, i) => {
+          const target = Math.min(1, rmsToScale(rms) * (0.72 + ((i * 37) % 10) / 16));
+          smooth[i] += (target - smooth[i]) * 0.35;
+          b.style.transform = `scaleY(${smooth[i].toFixed(2)})`;
+        });
+        meterRef.current.raf = requestAnimationFrame(loop);
+      };
+      meterRef.current.raf = requestAnimationFrame(loop);
+    } catch { /* level na mile to CSS wale bars hi bounce karenge */ }
+  }
+
   function voiceNote() {
     if (!speechSupported.stt) return notify('Voice input not supported in this browser');
     listening.current = true;
     setTray('listening');
-    listen('en-IN', (t) => { setText(t); send('voice', t); }, () => { listening.current = false; setTray(''); });
+    startMeter();
+    stopListenRef.current = listen('en-IN', (t) => { cleanupVoice(); setText(t); send('voice', t); }, () => cleanupVoice());
   }
 
   async function react(id, emoji) {
@@ -91,6 +193,27 @@ export default function ChatView({ companion, onState, notify }) {
     (b || e.currentTarget).style.display = 'none';
   };
 
+  // Photo double-tap: tap wali jagah bada heart burst + photo viewer khule.
+  const photoTap = (e, url) => {
+    const now = Date.now();
+    if (now - lastTapRef.current < 320) {
+      lastTapRef.current = 0;
+      popBigHeart(e.clientX, e.clientY);
+      burstAt(e.clientX, e.clientY, 8);
+      if (url) setViewer(url);
+    } else {
+      lastTapRef.current = now;
+    }
+  };
+
+  // Seen ticks: jiske baad assistant reply aaya, woh user message seen.
+  const seenSet = new Set();
+  let lastUserId = null;
+  for (const mm of messages) {
+    if (mm.role === 'user') lastUserId = mm.id;
+    else if (mm.role === 'assistant' && lastUserId) seenSet.add(lastUserId);
+  }
+
   const renderMsg = (m) => {
     let reactions = {};
     try { reactions = JSON.parse(m.reactions || '{}'); } catch {}
@@ -100,8 +223,22 @@ export default function ChatView({ companion, onState, notify }) {
         <div className={'bubble' + (m.kind === 'error' ? ' err' : '')}>
           {m.kind === 'sticker' && !m.text ? <span style={{ fontSize: 34 }}>{m.media_key}</span> : null}
           {m.kind !== 'sticker' && m.text ? <span>{m.text}</span> : null}
-          {m.kind === 'image' && m.media_key && !m.media_key.startsWith('avatars/') ? <div className="photo-box"><img loading="lazy" src={mediaUrl(m.media_key)} alt="photo" onError={hidePhotoBox} /></div> : null}
-          {pose ? <div className={'photo-box' + (companion.persona === 'girlfriend' ? ' shine' : '')}><img loading="lazy" src={pose.thumb || pose.url} alt="avatar pose" onError={hidePhotoBox} /></div> : null}
+          {m.kind === 'image' && m.media_key && !m.media_key.startsWith('avatars/') ? <div className="photo-box" onClick={(e) => photoTap(e, mediaUrl(m.media_key))}><img loading="lazy" src={mediaUrl(m.media_key)} alt="photo" onError={hidePhotoBox} /></div> : null}
+          {pose ? (
+            <div ref={companion.persona === 'girlfriend' ? aliveRef : undefined} className={'photo-box' + (companion.persona === 'girlfriend' ? ' shine alive' : '')} onClick={(e) => photoTap(e, pose.url || pose.thumb)}>
+              <img loading="lazy" src={pose.thumb || pose.url} alt="avatar pose" onError={hidePhotoBox} />
+              {companion.persona === 'girlfriend' && (
+                <span className="float-hearts" aria-hidden="true">
+                  {FLOAT_HEARTS.map((h, i) => (
+                    <i key={i} style={{ left: h.left, animationDelay: h.delay }}>
+                      <svg width={h.size} height={h.size} viewBox="0 0 24 24" fill={h.color}><path d={HEART_D} /></svg>
+                    </i>
+                  ))}
+                </span>
+              )}
+            </div>
+          ) : null}
+          {m.role === 'user' ? <div className={'ticks' + (seenSet.has(m.id) ? ' seen' : '')}>{seenSet.has(m.id) ? '✓✓' : '✓'}</div> : null}
           <div className="row wrap">
             {Object.entries(reactions).map(([e, c]) => <span key={e} className="badge">{e} {c}</span>)}
             {m.role === 'assistant' && m.kind !== 'error' && (
@@ -119,6 +256,12 @@ export default function ChatView({ companion, onState, notify }) {
   return (
     <div className="chat">
       <div className="banner">
+        {companion.persona === 'girlfriend' && (
+          <span className={'banner-ava' + (busy ? ' busy' : '')} aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="var(--accent)"><path d={HEART_D} /></svg>
+            <img src={mediaUrl('avatars/girlfriend/001.webp')} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+          </span>
+        )}
         <b>{companion.name}</b> · {companion.persona} · SFW 13+
         <span className="spacer" />
         {busy ? <span><span className="tdots" aria-hidden="true"><i /><i /><i /></span>typing</span> : 'online 💗'}
@@ -128,7 +271,12 @@ export default function ChatView({ companion, onState, notify }) {
       </div>
       <div className="composer">
         {tray === 'stickers' && <div className="tray">{STICKERS.map((s) => <button key={s} onClick={() => { send('sticker', '', s); setTray(''); }}>{s}</button>)}</div>}
-        {tray === 'listening' && <div className="banner warn">Listening… speak now 🎙️</div>}
+        {tray === 'listening' && (
+          <div className="banner warn">
+            <span ref={barsRef} className="voice-bars css" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+            Listening… speak now 🎙️
+          </div>
+        )}
         <div className="row">
           <button className="icon-btn" title="Stickers" onClick={() => setTray(tray === 'stickers' ? '' : 'stickers')}>😊</button>
           <button className="icon-btn" title="Send photo" onClick={() => fileRef.current?.click()}>📷</button>
@@ -139,6 +287,12 @@ export default function ChatView({ companion, onState, notify }) {
           <button className="icon-btn" style={{ background: 'var(--accent)', color: '#fff' }} title="Send" onClick={() => send()} disabled={busy}>➤</button>
         </div>
       </div>
+      {viewer && (
+        <div className="photo-viewer" onClick={() => setViewer(null)} role="dialog" aria-label="Photo viewer">
+          <img src={viewer} alt="photo full view" onClick={(e) => e.stopPropagation()} />
+          <button className="v-close" onClick={() => setViewer(null)} aria-label="Close">✕</button>
+        </div>
+      )}
     </div>
   );
 }
