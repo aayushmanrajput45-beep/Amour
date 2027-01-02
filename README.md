@@ -12,7 +12,7 @@ Strictly **SFW**: romantic and cute, 13+ friendly, app-store safe.
 - **Real-feeling chat** — Hinglish + English by default, many languages supported.
 - **Long-term memory** — remembers your name, life, preferences, dates, and old chats.
 - **Companion messages you first** — good morning, good night, check-ins, "misses you", birthdays, festivals, anniversaries, with push notifications.
-- **300 ready-to-use realistic avatar prompts** per companion + your own photo uploads (KV).
+- **300 ready-to-use realistic avatar prompts** per companion; companion images are served free from this GitHub repo via jsDelivr CDN (`avatars/<persona>/001.webp`), while your chat photos upload to KV.
 - **Voice** — free TTS (companion speaks) and STT (you talk).
 - **Relationship simulation** — level, anniversaries, gifts, mood, cuteness meter.
 - **Chat extras** — stickers, reactions, images in chat, stories/status, voice notes.
@@ -34,7 +34,7 @@ Strictly **SFW**: romantic and cute, 13+ friendly, app-store safe.
 - **Frontend:** React + Vite (PWA), lazy loading + code splitting
 - **Mobile:** Capacitor · **Windows:** Tauri
 - **Backend + cron + database:** Cloudflare Workers + D1 + KV (always on, never pauses)
-- **Images:** Cloudflare KV free, no card (WebP/AVIF, thumbnails)
+- **Images:** companion avatars free on GitHub + jsDelivr CDN; chat photos on Cloudflare KV, no card (WebP/AVIF, thumbnails)
 - **Memory:** D1 + Cloudflare Vectorize free (fast long-term search)
 - **Auth:** free email magic link (no password)
 - **AI:** BYOK only — Gemini, Groq, OpenAI, custom OpenAI-compatible endpoint
@@ -111,7 +111,7 @@ See [docs/TESTING-4GB.md](docs/TESTING-4GB.md) for low-end mobile testing steps.
 - [docs/DEPLOY.md](docs/DEPLOY.md) — free Cloudflare deploy steps
 - [docs/DEVICE-TEST.md](docs/DEVICE-TEST.md) — real 4GB phone checklist
 - [docs/DATASET-STEPS.md](docs/DATASET-STEPS.md) — how to download the 4 datasets
-- [docs/IMAGE_PROMPTS.md](docs/IMAGE_PROMPTS.md) — avatar prompts & KV hooks
+- [docs/IMAGE_PROMPTS.md](docs/IMAGE_PROMPTS.md) — avatar prompts & GitHub image upload steps
 - [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md)
 
 ## License

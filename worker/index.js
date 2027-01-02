@@ -67,11 +67,8 @@ export default {
           .bind(companion.id, companion.user_id, companion.persona, companion.name, companion.language, companion.custom_prompt, '', companion.created_at).run();
         return json({ companion }, 201);
       }
-      if (parts[1] === 'companions' && parts[2] && parts[3] === 'photo' && method === 'POST') {
-        const b = await request.json();
-        await env.DB.prepare('UPDATE companions SET photo_key = ? WHERE id = ? AND user_id = ?').bind(String(b.key || ''), parts[2], user.id).run();
-        return json({ ok: true });
-      }
+      // Companion avatar/pose upload is intentionally not an API: owner adds
+      // WebP files to the GitHub repo under avatars/<persona>/ instead.
       if (parts[1] === 'companions' && parts[2] && method === 'PATCH') {
         const b = await request.json();
         await env.DB.prepare('UPDATE companions SET name = ?, language = ?, custom_prompt = ? WHERE id = ? AND user_id = ?')

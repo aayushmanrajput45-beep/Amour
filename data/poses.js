@@ -1,5 +1,15 @@
-// 100+ ready-to-use image-generation prompts per companion. No images generated in v1.
-// Storage hook: Cloudflare KV, served via /api/media/:key as WebP/AVIF.
+// 300 ready-to-use image-generation prompts per companion. No images generated in v1.
+// Companion images live in this GitHub repo (owner uploads WebP via GitHub web):
+//   full image: avatars/<persona>/001.webp ... 300.webp   (exact 3-digit naming)
+//   thumbnail:  avatars/<persona>/thumbs/001.webp ... 300.webp
+// Served free via jsDelivr GitHub CDN — NOT from Worker/KV. See docs/IMAGE_PROMPTS.md.
+// (User chat photos are separate: still uploaded to KV via /api/media/upload.)
+
+// jsDelivr GitHub CDN for repo files on main. avatars/... keys resolve here.
+export const CDN_BASE = 'https://cdn.jsdelivr.net/gh/aayushmanrajput45-beep/Amour@main';
+export function avatarUrl(key) {
+  return key ? `${CDN_BASE}/${key}` : '';
+}
 
 export const OUTFITS = {
   girlfriend: ['pastel kurti', 'oversized hoodie', 'summer dress', 'denim jacket and jeans', 'cozy sweater', 'ethnic lehenga', 'casual tee and skirt', 'rainy-day trench', 'saree', 'evening gown'],
@@ -39,7 +49,8 @@ export function poseManifest(persona) {
         outfit: outfits[o],
         pose: POSES[p],
         style: STYLES[(o + p) % STYLES.length],
-        // Recommended KV key once you generate the image and convert to WebP/AVIF.
+        // Repo file path once owner generates the image, converts to WebP, and
+        // uploads to GitHub at exactly this name (001.webp ... 300.webp).
         key: `avatars/${persona}/${String(n).padStart(3, '0')}.webp`,
         thumbKey: `avatars/${persona}/thumbs/${String(n).padStart(3, '0')}.webp`,
       });
@@ -57,9 +68,11 @@ export function imagePrompt(entry, { age = 24 } = {}) {
   return `Photorealistic portrait of ${subject}, age ${age}, wearing ${entry.outfit}, ${entry.pose}. ${entry.style}. Natural expression, modest and 13+ SFW, no text, no watermark, vertical 3:4.`;
 }
 
-// Hook: pick a random pose for "[SEND_POSE]" and return its KV URLs.
+// Hook: pick a random pose for "[SEND_POSE]" and return its GitHub CDN URLs
+// (jsDelivr). If the owner has not uploaded that file yet, the client shows a
+// prompt/placeholder fallback instead of a broken image.
 export function randomPose(persona, rand = Math.random) {
   const list = poseManifest(persona);
   const entry = list[Math.floor(rand() * list.length)];
-  return { ...entry, url: `/api/media/${entry.key}`, thumb: `/api/media/${entry.thumbKey}`, prompt: imagePrompt(entry) };
+  return { ...entry, url: avatarUrl(entry.key), thumb: avatarUrl(entry.thumbKey), prompt: imagePrompt(entry) };
 }

@@ -85,7 +85,7 @@ export default function ChatView({ companion, onState, notify }) {
           {m.kind === 'sticker' && !m.text ? <span style={{ fontSize: 34 }}>{m.media_key}</span> : null}
           {m.kind !== 'sticker' && m.text ? <span>{m.text}</span> : null}
           {m.kind === 'image' && m.media_key && !m.media_key.startsWith('avatars/') ? <img loading="lazy" src={mediaUrl(m.media_key)} alt="photo" /> : null}
-          {pose ? <img loading="lazy" src={pose.thumb || pose.url} alt="avatar pose" /> : null}
+          {pose ? <img loading="lazy" src={pose.thumb || pose.url} alt="avatar pose" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : null}
           <div className="row wrap">
             {Object.entries(reactions).map(([e, c]) => <span key={e} className="badge">{e} {c}</span>)}
             {m.role === 'assistant' && m.kind !== 'error' && (
