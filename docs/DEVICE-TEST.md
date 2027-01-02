@@ -14,7 +14,7 @@ Only tick a box after it works on the actual phone.
 - [ ] **Morning message:** Settings → "Test morning message" → notification appears in-app
 - [ ] **Push notification:** Settings → "Enable push notifications" → allow → tap "Test morning message" → system push banner appears with phone locked
 - [ ] **Voice:** 🎙️ talk + 🔊 hear reply
-- [ ] **Poses gallery:** open Avatars → 12 at a time, smooth scroll, no lag
+- [ ] **Chat pose photo:** girlfriend kabhi-kabhi photo bhejti hai (sirf uploaded 001–025 se, cute line ke saath), boyfriend/bestfriend sirf mangne par photo bhejte hain; koi broken image na dikhe
 - [ ] **Stories / stickers / reactions / bond:** all open and work
 - [ ] **15-minute session:** no lag, no crash, no "site killed" reload
 

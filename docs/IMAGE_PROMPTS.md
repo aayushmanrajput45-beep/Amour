@@ -20,16 +20,19 @@ Free jsDelivr GitHub CDN — no Worker/KV round-trip:
 
 `https://cdn.jsdelivr.net/gh/aayushmanrajput45-beep/Amour@main/avatars/girlfriend/001.webp`
 
-- Gallery loads **thumbnails only, 12 at a time**, with `loading="lazy"` —
-  never all 100+ at once (4GB-phone friendly).
-- File not uploaded yet? Gallery shows the **prompt card** fallback, and a
-  missing chat pose simply hides (no broken-image icon).
-- `randomPose(persona)` returns CDN URLs for the `[SEND_POSE]` chat reply.
+- No public gallery page (the Avatars tab was removed) — pose photos load
+  lazily inside chat only; a missing chat pose simply hides (no broken icon).
+- `randomPose(persona)` returns CDN URLs and picks **only from the uploaded
+  range** (`UPLOADED` in `data/poses.js`: girlfriend 001–025, boyfriend
+  001–005, bestfriend 001–025) — a missing photo is never sent.
+- Girlfriend also sends an occasional random photo (~15% per reply, at least
+  6 messages after the previous photo, skipped when the user sounds sad or
+  tensed); boyfriend/bestfriend photos come only via `[SEND_POSE]` (asked).
 
 ## How the owner adds images
 
-1. Open the **Avatars page** in the app → **Copy prompt** on any pose
-   (or call `imagePrompt(entry)` from `data/poses.js`).
+1. Pick a pose from `poseManifest('<persona>')` in `data/poses.js` and take
+   its prompt via `imagePrompt(entry)` — that is the exact prompt to generate.
 2. Generate the image with any tool you like, convert/resize to **WebP**
    (full + a small thumbnail).
 3. On GitHub web: open the `avatars/<persona>/` folder → **Add file →
