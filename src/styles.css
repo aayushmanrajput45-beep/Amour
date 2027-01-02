@@ -35,7 +35,7 @@ label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
 .chat { display:flex; flex-direction:column; height:calc(100% - 8px); }
 .chat-scroll { flex:1; overflow-y:auto; position:relative; overscroll-behavior:contain; }
 .chat-inner { position:relative; width:100%; }
-.msg { position:absolute; left:0; right:0; padding:3px 10px; content-visibility:auto; contain-intrinsic-size:0 72px; }
+.msg { position:relative; padding:3px 10px; content-visibility:auto; contain-intrinsic-size:0 72px; }
 .bubble { max-width:82%; padding:9px 13px; border-radius:16px; background:var(--panel); border:1px solid var(--border); word-wrap:break-word; animation:pop .14s ease-out; }
 .msg.me { display:flex; justify-content:flex-end; }
 .msg.me .bubble { background:var(--accent); color:#fff; border-color:transparent; border-bottom-right-radius:4px; }
@@ -43,6 +43,8 @@ label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
 .bubble.err { border:1px solid #ff5c7c; background:rgba(255,92,124,0.12); color:var(--text); font-size:13px; }
 @keyframes pop { from { opacity:.6; transform:translateY(3px); } to { opacity:1; transform:none; } }
 .bubble img { max-width:100%; border-radius:10px; display:block; margin-top:6px; }
+.photo-box { aspect-ratio: 3/4; overflow: hidden; border-radius: 10px; margin-top: 6px; background: var(--panel2); }
+.photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; margin-top: 0; border-radius: 0; }
 .reacts { display:flex; gap:4px; margin-top:4px; font-size:11px; }
 .reacts button { background:var(--panel2); border-radius:8px; padding:1px 6px; font-size:11px; }
 .composer { padding:8px 10px 12px; border-top:1px solid var(--border); background:var(--panel); }

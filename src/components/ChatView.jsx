@@ -78,6 +78,12 @@ export default function ChatView({ companion, onState, notify }) {
     } catch {}
   }
 
+  // Photo load fail ho to pura 3:4 box chhupa do — na toota icon, na khaali jagah.
+  const hidePhotoBox = (e) => {
+    const b = e.currentTarget.closest?.('.photo-box');
+    (b || e.currentTarget).style.display = 'none';
+  };
+
   const renderMsg = (m) => {
     let reactions = {};
     try { reactions = JSON.parse(m.reactions || '{}'); } catch {}
@@ -87,8 +93,8 @@ export default function ChatView({ companion, onState, notify }) {
         <div className={'bubble' + (m.kind === 'error' ? ' err' : '')}>
           {m.kind === 'sticker' && !m.text ? <span style={{ fontSize: 34 }}>{m.media_key}</span> : null}
           {m.kind !== 'sticker' && m.text ? <span>{m.text}</span> : null}
-          {m.kind === 'image' && m.media_key && !m.media_key.startsWith('avatars/') ? <img loading="lazy" src={mediaUrl(m.media_key)} alt="photo" /> : null}
-          {pose ? <img loading="lazy" src={pose.thumb || pose.url} alt="avatar pose" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : null}
+          {m.kind === 'image' && m.media_key && !m.media_key.startsWith('avatars/') ? <div className="photo-box"><img loading="lazy" src={mediaUrl(m.media_key)} alt="photo" onError={hidePhotoBox} /></div> : null}
+          {pose ? <div className="photo-box"><img loading="lazy" src={pose.thumb || pose.url} alt="avatar pose" onError={hidePhotoBox} /></div> : null}
           <div className="row wrap">
             {Object.entries(reactions).map(([e, c]) => <span key={e} className="badge">{e} {c}</span>)}
             {m.role === 'assistant' && m.kind !== 'error' && (
