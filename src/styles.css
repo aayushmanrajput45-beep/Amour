@@ -5,7 +5,7 @@ body { background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-
 button,input,select,textarea { font:inherit; color:inherit; }
 button { cursor:pointer; border:0; background:none; }
 a { color:var(--accent); text-decoration:none; }
-.app { display:flex; flex-direction:column; height:100%; }
+.app { display:flex; flex-direction:column; height:100%; position:relative; z-index:1; }
 .top { display:flex; align-items:center; gap:10px; padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--border); }
 .brand { font-weight:800; font-size:20px; color:var(--accent); letter-spacing:-.4px; }
 .pill { font-size:11px; padding:3px 8px; border-radius:99px; background:var(--panel2); color:var(--muted); }
@@ -100,9 +100,68 @@ label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
 /* Photo soft reveal + girlfriend photo par shine sweep & halki glow */
 @keyframes photo-in { from { opacity:0; transform:scale(1.06); } to { opacity:1; transform:scale(1); } }
 .photo-box.shine::before { content:''; position:absolute; inset:0; background:radial-gradient(circle at 50% 45%, var(--accent), transparent 70%); opacity:0; pointer-events:none; animation:glow-pulse 1.5s var(--soft) .3s both; }
-.photo-box.shine::after { content:''; position:absolute; top:0; bottom:0; left:0; width:45%; background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent); opacity:0; pointer-events:none; animation:shine-sweep 1.1s var(--soft) .45s both; }
+.photo-box.shine::after { content:''; position:absolute; top:0; bottom:0; left:0; width:45%; background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent); opacity:0; pointer-events:none; animation:shine-sweep 6s var(--soft) .45s infinite; }
 @keyframes glow-pulse { 0% { opacity:0; } 35% { opacity:.28; } 100% { opacity:0; } }
-@keyframes shine-sweep { from { transform:translateX(-180%) skewX(-12deg); opacity:0; } 20% { opacity:1; } to { transform:translateX(320%) skewX(-12deg); opacity:1; } }
+@keyframes shine-sweep { 0% { transform:translateX(-180%) skewX(-12deg); opacity:0; } 6% { opacity:1; } 22% { transform:translateX(320%) skewX(-12deg); opacity:1; } 28%,100% { transform:translateX(320%) skewX(-12deg); opacity:0; } }
+/* ===== Living photo: breathing glow + float hearts (off-screen par .paused) ===== */
+.photo-box { cursor:pointer; }
+.photo-box.alive::before { animation:glow-breathe 3.4s ease-in-out infinite; }
+@keyframes glow-breathe { 0%,100% { opacity:0; } 50% { opacity:.22; } }
+.photo-box.alive img { animation:photo-in .55s var(--soft) both, breathe 3.4s ease-in-out .6s infinite; }
+@keyframes breathe { 0%,100% { transform:scale(1); } 50% { transform:scale(1.025); } }
+.float-hearts { position:absolute; inset:0; pointer-events:none; }
+.float-hearts i { position:absolute; bottom:6%; line-height:0; opacity:0; animation:float-up 3.2s ease-in-out infinite; }
+.float-hearts svg { display:block; }
+@keyframes float-up { 0% { transform:translateY(0) scale(.7); opacity:0; } 25% { opacity:.85; } 100% { transform:translateY(-52px) scale(1); opacity:0; } }
+.photo-box.paused img, .photo-box.paused::before, .photo-box.paused::after, .photo-box.paused .float-hearts i, .photo-box.paused .float-hearts { animation-play-state:paused; }
+/* Photo viewer (double-tap par khulta hai) */
+.photo-viewer { position:fixed; inset:0; z-index:70; background:rgba(10,6,16,.88); display:flex; align-items:center; justify-content:center; animation:fade-in .25s var(--soft) both; }
+@keyframes fade-in { from { opacity:0; } to { opacity:1; } }
+.photo-viewer img { max-width:92vw; max-height:88vh; border-radius:14px; object-fit:contain; animation:viewer-in .35s var(--spring) both; }
+@keyframes viewer-in { from { opacity:0; transform:scale(.92); } to { opacity:1; transform:scale(1); } }
+.photo-viewer .v-close { position:absolute; top:14px; right:14px; width:38px; height:38px; border-radius:50%; background:var(--panel2); color:var(--text); font-size:16px; display:grid; place-items:center; }
+/* Seen ticks (reply aate hi pop) */
+.ticks { font-size:11px; line-height:1.2; margin-top:2px; text-align:right; color:var(--muted); letter-spacing:1px; }
+.msg.me .ticks { color:rgba(255,255,255,.75); }
+.ticks.seen { animation:ticks-pop .4s var(--spring); color:#fff; }
+@keyframes ticks-pop { 0% { transform:scale(.6); opacity:0; } 60% { transform:scale(1.15); } 100% { transform:scale(1); opacity:1; } }
+/* Chat banner: Aditi ki chhoti photo (na mile to heart), typing par bounce */
+.banner-ava { position:relative; display:inline-grid; place-items:center; width:28px; height:28px; margin-right:7px; vertical-align:middle; }
+.banner-ava svg { position:absolute; }
+.banner-ava img { width:28px; height:28px; border-radius:50%; object-fit:cover; position:relative; border:1px solid var(--border); }
+.banner-ava.busy { animation:ava-bounce .9s ease-in-out infinite; }
+@keyframes ava-bounce { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-3px); } }
+/* Voice recording bars: analyser mile to JS scaleY, warna CSS bounce fallback */
+.voice-bars { display:inline-flex; align-items:center; gap:3px; height:18px; margin-right:8px; vertical-align:middle; }
+.voice-bars i { display:block; width:4px; height:14px; border-radius:2px; background:var(--accent); transform-origin:center; }
+.voice-bars.css i { animation:wave-bounce .9s ease-in-out infinite; }
+.voice-bars.css i:nth-child(2) { animation-delay:.12s; }
+.voice-bars.css i:nth-child(3) { animation-delay:.24s; }
+.voice-bars.css i:nth-child(4) { animation-delay:.36s; }
+.voice-bars.css i:nth-child(5) { animation-delay:.48s; }
+@keyframes wave-bounce { 0%,100% { transform:scaleY(.35); } 50% { transform:scaleY(1); } }
+/* Theme mood gradients (timezone se, sirf background-image tint) */
+[data-mood="morning"] body { background-image:linear-gradient(180deg,rgba(255,157,122,.20),transparent 55%); }
+[data-mood="evening"] body { background-image:linear-gradient(180deg,rgba(255,122,92,.18),rgba(176,77,255,.12) 70%); }
+[data-mood="night"] body { background-image:linear-gradient(180deg,rgba(11,16,38,.16),transparent 60%); }
+/* Raat ke twinkle stars (CSS dots, sirf opacity) */
+.stars-a, .stars-b { display:none; position:fixed; inset:0; z-index:0; pointer-events:none; }
+[data-mood="night"] .stars-a, [data-mood="night"] .stars-b { display:block; }
+.stars-a i, .stars-b i { position:absolute; width:2px; height:2px; border-radius:50%; background:#fff; opacity:.3; }
+.stars-a i { animation:twinkle 2.6s ease-in-out infinite; }
+.stars-b i { animation:twinkle 3.4s ease-in-out infinite; }
+@keyframes twinkle { 0%,100% { opacity:.18; } 50% { opacity:1; } }
+/* Festival lights (upar ki sajawat, sirf dots + halki opacity saans) */
+.fest-lights { display:none; position:fixed; top:0; left:0; right:0; height:24px; z-index:5; pointer-events:none; background-repeat:repeat-x; animation:fest-glow 2.2s ease-in-out infinite; }
+@keyframes fest-glow { 0%,100% { opacity:.7; } 50% { opacity:1; } }
+[data-festival="christmas"] .fest-lights, [data-festival="newyear"] .fest-lights { display:block; background-image:radial-gradient(circle at 10px 11px,#ffd166 3px,transparent 4px),radial-gradient(circle at 28px 11px,#ff6b9d 3px,transparent 4px),radial-gradient(circle at 46px 11px,#7be0ad 3px,transparent 4px),radial-gradient(circle at 64px 11px,#6bc5ff 3px,transparent 4px); background-size:72px 24px; }
+[data-festival="diwali"] .fest-lights { display:block; background-image:radial-gradient(circle at 13px 11px,#ffb347 4px,rgba(255,140,26,.22) 8px,transparent 10px),radial-gradient(circle at 42px 11px,#ffd166 4px,rgba(255,140,26,.22) 8px,transparent 10px); background-size:55px 24px; }
+[data-festival="eid"] .fest-lights { display:block; background-image:radial-gradient(circle at 15px 10px,#ffe9a8 2.5px,transparent 4px),radial-gradient(circle at 41px 12px,#a8e6ff 2.5px,transparent 4px); background-size:56px 24px; }
+/* Bond page: love meter fill + heart fill (dono transform se) */
+.bar i { transform-origin:left center; animation:bar-fill 1s var(--soft) both; }
+@keyframes bar-fill { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+.love-fill-rect { transform-box:fill-box; transform-origin:50% 100%; animation:love-fill 1.1s var(--soft) .15s both; }
+@keyframes love-fill { from { transform:scaleY(0); } to { transform:scaleY(1); } }
 /* Kam motion pasand ho to sab animations band/minimal */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }

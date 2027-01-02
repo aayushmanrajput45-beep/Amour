@@ -15,19 +15,18 @@ const COLORS = ['#ff6b9d', '#ff8fb3', '#e84782', '#ffb3c9', '#ff6b9d'];
 const heartSvg = (color, size) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" aria-hidden="true"><path d="${HEART_PATH}"/></svg>`;
 
-// Button/element se chhote hearts upar udte hue burst. Return: kitne spawn hue.
-export function burstHearts(el, count = 8) {
-  if (!el || reducedMotion() || typeof el.animate !== 'function' || !document.body) return 0;
-  const r = el.getBoundingClientRect();
-  const cx = r.left + r.width / 2;
-  const cy = r.top + r.height / 2;
+// Chhote hearts ka burst kisi point (cx, cy) se. Return: kitne spawn hue.
+function spawnBurst(cx, cy, count, minSize, maxSize) {
+  if (typeof document === 'undefined' || !document.body) return 0;
+  const probe = document.createElement('span');
+  if (typeof probe.animate !== 'function') return 0;
   const layer = document.createElement('div');
   layer.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:60;pointer-events:none;';
   document.body.appendChild(layer);
   const n = Math.max(1, Math.min(12, count | 0));
   for (let i = 0; i < n; i++) {
     const s = document.createElement('span');
-    const size = 10 + Math.round(Math.random() * 7);
+    const size = Math.round(minSize + Math.random() * (maxSize - minSize));
     s.innerHTML = heartSvg(COLORS[i % COLORS.length], size);
     s.style.cssText = `position:absolute;left:${cx}px;top:${cy}px;line-height:0;`;
     layer.appendChild(s);
@@ -47,6 +46,84 @@ export function burstHearts(el, count = 8) {
     setTimeout(cleanup, 1200); // safety net, kabhi atak na jaye
   }
   return n;
+}
+
+// Button/element se chhote hearts upar udte hue burst. Return: kitne spawn hue.
+export function burstHearts(el, count = 8) {
+  if (!el || reducedMotion() || typeof el.animate !== 'function') return 0;
+  const r = el.getBoundingClientRect();
+  return spawnBurst(r.left + r.width / 2, r.top + r.height / 2, count, 10, 17);
+}
+
+// Screen point (photo double-tap wali jagah) par hearts burst.
+export function burstAt(x, y, count = 8) {
+  if (reducedMotion()) return 0;
+  return spawnBurst(x, y, count, 9, 15);
+}
+
+// Tap wali jagah ek bada heart pop (photo double-tap). Return: bana ya nahi.
+export function popBigHeart(x, y) {
+  if (reducedMotion() || typeof document === 'undefined' || !document.body) return false;
+  const s = document.createElement('span');
+  if (typeof s.animate !== 'function') return false;
+  s.innerHTML = heartSvg('#ff6b9d', 52);
+  s.style.cssText = `position:fixed;left:${x}px;top:${y}px;line-height:0;z-index:62;pointer-events:none;`;
+  document.body.appendChild(s);
+  const done = () => s.remove();
+  try {
+    const a = s.animate([
+      { transform: 'translate(-50%,-50%) scale(.3) rotate(-8deg)', opacity: 0 },
+      { transform: 'translate(-50%,-50%) scale(1.15) rotate(3deg)', opacity: 1, offset: 0.35 },
+      { transform: 'translate(-50%,-62%) scale(1) rotate(0deg)', opacity: 0 },
+    ], { duration: 650, easing: 'cubic-bezier(.34,1.45,.64,1)', fill: 'forwards' });
+    if (a) a.onfinish = done; else done();
+  } catch { done(); }
+  setTimeout(done, 1100);
+  return true;
+}
+
+let flying = false;
+let flySeq = 0;
+
+// Ek chhota heart user bubble se photo ki taraf udta hai (~600ms, WAAPI).
+// Ek time par sirf ek hi flight; khatam hote hi element + flag saaf.
+export function flyHeart(fromEl, toEl, ms = 600) {
+  if (flying || reducedMotion() || !fromEl || !toEl) return false;
+  if (typeof document === 'undefined' || !document.body || typeof fromEl.animate !== 'function') return false;
+  const a = fromEl.getBoundingClientRect();
+  const b = toEl.getBoundingClientRect();
+  if (!a.width && !a.height) return false;
+  flying = true;
+  const token = ++flySeq;
+  const s = document.createElement('span');
+  s.innerHTML = heartSvg('#ff6b9d', 18);
+  const fx0 = a.left + a.width / 2;
+  const fy0 = a.top + a.height / 2;
+  s.style.cssText = `position:fixed;left:${fx0}px;top:${fy0}px;line-height:0;z-index:62;pointer-events:none;`;
+  document.body.appendChild(s);
+  const dx = Math.round((b.left + b.width / 2) - fx0);
+  const dy = Math.round((b.top + b.height / 2) - fy0);
+  const done = () => {
+    if (flySeq !== token) return; // purani flight ka cleanup nayi ko na chhuye
+    s.remove();
+    flying = false;
+  };
+  try {
+    const anim = s.animate([
+      { transform: 'translate(-50%,-50%) scale(.5)', opacity: 0 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy - 34}px)) scale(1.1)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.8)`, opacity: 1 },
+    ], { duration: ms, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+    if (anim) anim.onfinish = done; else done();
+  } catch { done(); }
+  setTimeout(done, ms + 400);
+  return true;
+}
+
+// Mic level (0..1) se voice bar ka scaleY. Hamesha 0.12..1 ke beech.
+export function rmsToScale(rms) {
+  const v = Number(rms) || 0;
+  return Math.min(1, Math.max(0.12, 0.15 + v * 3));
 }
 
 export const MAX_PARTICLES = 40;
