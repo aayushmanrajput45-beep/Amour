@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { api } from './api.js';
+import Logo from './components/Logo.jsx';
 
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Home = lazy(() => import('./pages/Home.jsx'));
@@ -55,7 +56,7 @@ export default function App() {
     setUser(null); setActive(null); setTab('Home');
   }
 
-  if (user === undefined) return <div className="app"><main><p className="muted">Loading Amour…</p></main></div>;
+  if (user === undefined) return <div className="app"><main><div className="splash"><Logo heart={54} /><div className="skl-wrap"><div className="skl" /><div className="skl" /><div className="skl" /></div></div></main></div>;
   if (!user) return <Suspense fallback={<main>Loading…</main>}><Login onLogin={onLogin} notify={notify} /></Suspense>;
 
   const page = () => {
@@ -74,7 +75,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <span className="brand">Amour 💗</span>
+        <span className="brand"><Logo heart={22} /></span>
         {demo && <span className="pill">Preview mode</span>}
         <span className="spacer" />
         <span className="muted" style={{ fontSize: 12 }}>{user.email}</span>
@@ -84,7 +85,9 @@ export default function App() {
         {TABS.map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}
       </nav>
       <main style={tab === 'Chat' ? { maxWidth: 640, height: '100%', display: 'flex', flexDirection: 'column', padding: 8 } : undefined}>
-        <Suspense fallback={<div className="card">Loading…</div>}>{page()}</Suspense>
+        <div key={tab + ':' + (active?.id || '')} className="page-in" style={tab === 'Chat' ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } : undefined}>
+          <Suspense fallback={<div className="card">Loading…</div>}>{page()}</Suspense>
+        </div>
       </main>
       {toast && <div className="toast">{toast}</div>}
     </div>

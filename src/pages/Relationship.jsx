@@ -1,5 +1,6 @@
 import React from 'react';
 import { api } from '../api.js';
+import { confettiHearts } from '../lib/fx.js';
 
 const GIFTS = ['🌹', '🍫', '☕', '🧸', '💌', '🎂', '✨', '🎁'];
 
@@ -16,6 +17,7 @@ export default function Relationship({ settings, companions, onChange, notify })
     try {
       await api('/api/memories', { method: 'POST', body: { content: `Gifted ${emoji} to ${companions[0]?.name || 'companion'}`, category: 'gift' } });
       notify(`Gift sent ${emoji} 💗`);
+      confettiHearts();
     } catch (err) { notify(err.message); }
   }
 
