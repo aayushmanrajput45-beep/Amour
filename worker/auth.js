@@ -7,8 +7,8 @@ export function cookieHeader(value, maxAge = TTL) {
   return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
 }
 
-export async function sendMagicLink(env, email, link) {
-  if (!env.RESEND_API_KEY) return { devLink: link }; // free local testing, no email service
+export async function sendMagicLink(env, email, link, appLink) {
+  if (!env.RESEND_API_KEY) return { devLink: link, devAppLink: appLink }; // free local testing, no email service
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
@@ -16,7 +16,7 @@ export async function sendMagicLink(env, email, link) {
       from: env.MAIL_FROM || 'Amour <onboarding@resend.dev>',
       to: [email],
       subject: 'Your Amour sign-in link 💗',
-      html: `<p>Tap to open Amour:</p><p><a href="${link}">Sign in to Amour</a></p><p>Link expires in 30 minutes. If you didn't ask for this, ignore it.</p>`,
+      html: `<p>Tap to open Amour:</p><p><a href="${appLink}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#ff6b9d;color:#fff;text-decoration:none;font-weight:600;">App me kholo 💗</a></p><p><a href="${link}">Browser me kholo</a></p><p>Link expires in 30 minutes. If you didn't ask for this, ignore it.</p>`,
     }),
   });
   if (!res.ok) throw new Error('Email could not be sent. Check RESEND_API_KEY.');
@@ -34,7 +34,7 @@ export async function handleAuth(request, env, url) {
     const t = token();
     await env.DB.prepare('INSERT INTO magic_links (token, email, expires_at) VALUES (?,?,?)')
       .bind(t, clean, Date.now() + 30 * 60 * 1000).run();
-    const result = await sendMagicLink(env, clean, `${origin}/?link=${t}`);
+    const result = await sendMagicLink(env, clean, `${origin}/?link=${t}`, `amour://auth?link=${t}`);
     return Response.json({ ok: true, ...result });
   }
 

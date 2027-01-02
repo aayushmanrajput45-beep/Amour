@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Minimal permissions for Amour desktop",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "deep-link:allow-get-current"]
 }

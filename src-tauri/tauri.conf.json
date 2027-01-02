@@ -17,5 +17,11 @@
     "active": true,
     "targets": "all",
     "icon": ["icons/icon.png", "icons/icon.ico"]
+  },
+  "plugins": {
+    "deepLink": {
+      "scheme": "amour",
+      "desktop": { "schemes": ["amour"] }
+    }
   }
 }
