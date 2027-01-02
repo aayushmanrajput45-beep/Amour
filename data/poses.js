@@ -112,3 +112,18 @@ export function shouldSendRandomPhoto({ persona, text = '', messagesSincePhoto =
   if (isSadOrTensed(text)) return false;
   return rand() < 0.15;
 }
+
+// User good night bol raha hai / sone ja raha hai? (Good Night bank isi par chalega,
+// kisi fixed time par nahi.)
+export function isGoodnightIntent(text = '') {
+  return /good\s*night|goodnight|shubh\s*ratri|soney|so\s*ne\s*ja|sone\s*ja|sone\s*jaa|so\s*raha|sone\s*ka\s*time|neend\s*aa\s*rahi|\bgn\b/i.test(String(text));
+}
+
+// Model reply me separator ||| ho to alag-alag bubbles banao (sirf girlfriend).
+// Khaali bubble kabhi nahi — khaali tukde hata diye jate hain.
+export function splitBubbles(text, persona) {
+  const clean = String(text || '').trim();
+  if (!clean) return [];
+  if (persona !== 'girlfriend') return [clean];
+  return clean.split('|||').map((s) => s.trim()).filter(Boolean);
+}

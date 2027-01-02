@@ -3,11 +3,30 @@ import { uid } from './crypto.js';
 import { callAI } from './ai.js';
 import { buildSystemPrompt } from '../data/personas.js';
 import { girlfriendPack, boyfriendPack, bestfriendPack } from '../data/packs/index.js';
-import { randomPose, shouldSendRandomPhoto, cuteLineFor } from '../data/poses.js';
+import { randomPose, shouldSendRandomPhoto, cuteLineFor, splitBubbles, isGoodnightIntent } from '../data/poses.js';
+import { nightLine } from '../data/textBanks.js';
 import { addMemory, extractMemories, searchMemory } from './memory.js';
 import { decrypt, encrypt } from './crypto.js';
 import { runProactive, sendProactive } from './proactive.js';
 import { handleMedia, handleUpload } from './uploads.js';
+
+// User ke timezone me local ghanta + date (time-aware baatein + Good Night variant ke liye).
+function localHour(timezone, date = new Date()) {
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: timezone || 'Asia/Kolkata', hour: '2-digit', hour12: false }).formatToParts(date).map((x) => [x.type, x.value]));
+    return Number(p.hour) % 24;
+  } catch { return date.getHours(); }
+}
+function localDateStr(timezone, date = new Date()) {
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: timezone || 'Asia/Kolkata' }).format(date); }
+  catch { return date.toISOString().slice(0, 10); }
+}
+function timeMoodLabel(hour) {
+  if (hour >= 5 && hour < 12) return 'subah wala fresh mood';
+  if (hour >= 12 && hour < 17) return 'dophar wala bore/masti mood';
+  if (hour >= 17 && hour < 21) return 'shaam wala halka chill mood';
+  return 'raat wala sleepy soft mood';
+}
 
 const json = (o, status = 200, headers = {}) => Response.json(o, { status, headers });
 const err = (msg, status = 400) => json({ error: msg }, status);
@@ -109,11 +128,24 @@ export default {
         const messages = (history.results || []).reverse().map((r) => ({ role: r.role, text: r.text }));
         const packPersona = companion.persona === 'custom' ? 'girlfriend' : companion.persona;
         const pack = { girlfriend: girlfriendPack, boyfriend: boyfriendPack, bestfriend: bestfriendPack }[packPersona];
+        // Time-aware context (sirf girlfriend): subah fresh / dophar bore-masti / raat sleepy,
+        // aur pichhle message se gap (2 ghante+ ho to cute naraz opening ka trigger).
+        let timeContext = '';
+        if (companion.persona === 'girlfriend') {
+          const ctxParts = [`Abhi ${timeMoodLabel(localHour(settings.timezone))} ka time hai (user ke timezone me) — usi mood me baat karo.`];
+          const prevMsg = await env.DB.prepare('SELECT created_at FROM messages WHERE companion_id = ? ORDER BY created_at DESC LIMIT 1 OFFSET 1').bind(companion.id).first();
+          if (prevMsg?.created_at) {
+            const gapH = (Date.parse(now) - Date.parse(prevMsg.created_at)) / 3600000;
+            if (gapH >= 2) ctxParts.push(`User der se reply kar raha hai (pichhla message lagbhag ${Math.floor(gapH)} ghante pehle tha) — cute naraz opening karo jaise "kahan the 🥺", sirf cute style me, gussa bilkul nahi.`);
+          }
+          timeContext = ctxParts.join(' ');
+        }
         const system = buildSystemPrompt({
           persona: packPersona,
           language: companion.language || settings.language,
           memory, mood: settings.mood, level: settings.relationship_level, cuteness: settings.cuteness,
           datasetTone: pack?.datasetTone || [],
+          timeContext,
         }) + (companion.custom_prompt ? `\nCustom companion traits: ${companion.custom_prompt}` : '');
 
         const active = keys.active || 'gemini';
@@ -129,6 +161,10 @@ export default {
           // Photo sirf tab jab user mange — boyfriend/bestfriend ke liye bhi yahi ek rasta hai.
           pose = randomPose(companion.persona === 'custom' ? 'girlfriend' : companion.persona);
           replyText = replyText.replace('[SEND_POSE]', '').trim();
+        } else if (companion.persona === 'girlfriend' && isGoodnightIntent(text)) {
+          // Good Night kisi fixed time par nahi — user jab good night bole / sone jaye,
+          // tabhi us din wala (date-rotate) variant reply karo.
+          replyText = nightLine(localDateStr(settings.timezone));
         } else if (companion.persona === 'girlfriend') {
           // Girlfriend random photo: ~15% chance, pichhli photo ke baad kam se
           // kam 6 messages gap, sad/tensed user par skip. Photo ke end me cute line.
@@ -144,8 +180,15 @@ export default {
           }
         }
         const reply = replyText || 'Haan main yahin hoon 💗';
-        await env.DB.prepare('INSERT INTO messages (id, user_id, companion_id, role, text, kind, media_key, created_at) VALUES (?,?,?,?,?,?,?,?)')
-          .bind(uid(), user.id, companion.id, 'assistant', reply, pose ? 'image' : 'text', pose ? pose.key : '', new Date().toISOString()).run();
+        // Multi-bubble (sirf girlfriend): '|||' separator par alag-alag assistant
+        // bubbles save hote hain. Khaali bubble kabhi nahi banta.
+        const bubbles = splitBubbles(reply, companion.persona);
+        if (!bubbles.length) bubbles.push('Haan main yahin hoon 💗');
+        const replyBase = Date.now();
+        for (let bi = 0; bi < bubbles.length; bi++) {
+          await env.DB.prepare('INSERT INTO messages (id, user_id, companion_id, role, text, kind, media_key, created_at) VALUES (?,?,?,?,?,?,?,?)')
+            .bind(uid(), user.id, companion.id, 'assistant', bubbles[bi], bi === 0 && pose ? 'image' : 'text', bi === 0 && pose ? pose.key : '', new Date(replyBase + bi * 10).toISOString()).run();
+        }
 
         const count = await env.DB.prepare('SELECT COUNT(*) AS c FROM messages WHERE user_id = ?').bind(user.id).first();
         const n = count?.c || 0;
@@ -154,7 +197,7 @@ export default {
         await env.DB.prepare('UPDATE settings SET relationship_level = ?, cuteness = ?, mood = ?, last_message_at = ? WHERE user_id = ?')
           .bind(Math.min(50, 1 + Math.floor(n / 20)), cuteness, mood, now, user.id).run();
 
-        return json({ reply, pose, state: { level: Math.min(50, 1 + Math.floor(n / 20)), cuteness, mood } });
+        return json({ reply, bubbles, pose, state: { level: Math.min(50, 1 + Math.floor(n / 20)), cuteness, mood } });
       }
 
       // Reactions

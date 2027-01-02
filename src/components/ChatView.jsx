@@ -35,10 +35,13 @@ export default function ChatView({ companion, onState, notify }) {
     try {
       const d = await api('/api/chat', { method: 'POST', body: { companionId: companion.id, text: body, kind, mediaKey } });
       if (d.state) onState?.(d.state);
-      setMessages((m) => [
-        ...m,
-        { id: 'r-' + Date.now(), role: 'assistant', text: d.reply, kind: d.pose ? 'image' : 'text', media_key: d.pose?.key || '', pose: d.pose, reactions: '{}', created_at: new Date().toISOString() },
-      ]);
+      // Girlfriend multi-bubble: '|||' wale reply alag-alag bubbles me dikhao (khaali nahi).
+      const parts = (Array.isArray(d.bubbles) && d.bubbles.length ? d.bubbles : (companion.persona === 'girlfriend' ? String(d.reply || '').split('|||').map((s) => s.trim()).filter(Boolean) : [d.reply]));
+      setMessages((m) => [...m, ...parts.map((t, i) => ({
+        id: 'r-' + Date.now() + '-' + i, role: 'assistant', text: t,
+        kind: i === 0 && d.pose ? 'image' : 'text', media_key: i === 0 ? d.pose?.key || '' : '',
+        pose: i === 0 ? d.pose : null, reactions: '{}', created_at: new Date().toISOString(),
+      }))]);
       setSig((s) => s + 1);
     } catch (e) {
       setMessages((m) => [...m, {
